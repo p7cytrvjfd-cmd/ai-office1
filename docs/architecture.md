@@ -24,3 +24,9 @@ Company OS owns task state, persistence, authorization, audit, scheduling, budge
 7. Full Company: dynamic teams, multiple projects, bounded proactive autonomy.
 
 Technology decisions: Python and SQLite for the first local slice. PostgreSQL/pgvector, LangGraph, OpenHands SDK, MCP, Playwright, LiteLLM, FastAPI and other dependencies remain candidates pending compatibility, licensing and measured need.
+
+## CEO consultation implementation
+
+The runtime in ai_office/council.py binds existing CEO identities to operator-selected model routes for one task. CompanyOS transactions serialize turn claims and commit each validated position with its audit event. External inference runs outside the database transaction. Both review turns read only the frozen pair of initial positions. A unanimous vote concerns that exact pair. Either objection yields escalation for human review. The council never invokes task state transitions. Its output may inform later work through the existing specialist, auditor and owner workflow.
+
+A completed turn can be resumed at the next ready boundary. A crash after claim but before commit leaves an uncertain in-flight request. Automatic replay would risk duplicate charges. Failed or uncertain meetings require operator inspection. The gateway accepts named models, caps payloads, and retries only HTTP 429 when explicitly configured. There is no provider fallback.

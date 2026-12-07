@@ -29,3 +29,7 @@ Exit: working UI against real service; automated functional and visual checks, d
 
 ## 7 — Full Company
 Dynamic staffing, parallel projects, scheduling and bounded proactive autonomy; stronger persistence and operations as justified. Validate resource limits, failure recovery, cross-project isolation and comparative quality before claiming production readiness.
+
+## Implementation checkpoint
+
+The gateway and the first CEO consultation are implemented and tested offline. Live provider evidence, end-to-end execution, monetary budgets and authenticated identities remain open for milestones 1 and 2. See PROGRESS.md for the verification record.

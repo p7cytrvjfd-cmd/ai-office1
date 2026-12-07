@@ -17,3 +17,13 @@ LLM Gateway, actual agent runtime, CEO negotiation, authenticated API, budgets, 
 
 ## Next action
 Run baseline tests and audit the code, then implement LLM Gateway as specified in AGENTS.md and ROADMAP.md. Record actual commands, outcomes, changed files and remaining blockers here after each milestone.
+
+## Verified gateway and first CEO runtime slice
+
+Audited branch head 1e47cb4. Assignment and task transitions authorize the actor before mutation and write their events in the same SQLite transaction. Revisions require specialist resubmission. The auditor is independent by trusted actor ID, and the owner can approve only an audited task. Authentication, evidence verification and external audit-log integrity remain open.
+
+Baseline: all five existing tests passed on Python 3.12 after allowing access to the Windows temporary database directory. The original sandbox run failed on directory permissions. The default module entry point ran and produced the illustrative rejection and revision.
+
+Implemented ai_office/gateway.py, ai_office/council.py and tests/test_cognition.py. Ran python -m unittest discover -s tests -v: 13 passed, one opt-in live provider test skipped. Tested the HTTP contract at the transport boundary, bounded retries, invalid positions and token accounting, isolated first positions, identical review context, escalation, idempotent completion, interruption and preservation of task gates. Ran python -m ai_office and python -m ai_office.council --help.
+
+Live inference and proposal quality await an explicitly funded provider run. No verified autonomous implementation by engineers or designers. Further work includes model-based independent review, durable monetary reservations, operator reconciliation of uncertain requests and evidence validation before execution.
