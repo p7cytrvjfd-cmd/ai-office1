@@ -66,3 +66,22 @@ The audit CLI makes at most one model request per version. A supported or revise
 «Организация» показывает отделы, пять зарегистрированных сотрудников и задачи. «Архитектура» показывает реализованные компоненты, их назначение, исходный код и зависимости. В графе задачи представлены участники, хронология, совещание, исходные позиции и рецензии CEO, версии материалов и результаты модельной оценки по мере появления записей в SQLite. Выберите узел для просмотра его данных. Кнопки связей переводят к соседним узлам. Мышь или касание перемещают карту за свободный фон, колесо и кнопки меняют масштаб. Поиск учитывает подпись и данные узла; «Найти» перебирает совпадения. Кнопка «Обновить» загружает текущее состояние базы.
 
 Новые задачи из кабинета требуют артефакта. Действия владельца используют ту же проверку независимого вердикта и контрольной суммы, что и Company OS. Доступ к кабинету не запускает модели. Архитектурная карта описывает интеграции в коде; реальные обращения и расход токенов доступны в графах соответствующих задач.
+
+## Checking whether CEOs adapt to changed facts
+
+A council can receive an explicit decision brief through `--brief brief.json`. Supply only facts approved for the model provider. Use this mode for a bounded choice, with a map of fact IDs to statements and a map of option IDs to candidate actions. Ordinary open-ended consultations remain available. For example:
+
+```json
+{"facts":{"site":"A completed inspection must survive an offline restart."},"options":{"queue":"Persist locally until acknowledged.","receipt":"Submit directly and confirm a server receipt."}}
+```
+
+The runtime freezes the brief for that meeting. Each CEO selects a candidate, compares an alternative, cites a fact, describes the tradeoff and proposes a test with an observable failure condition. The same records are visible in the task graph. Each brief-enabled turn permits up to 768 completion tokens; standard turns retain the 512-token limit. Agreement records the peer decision and does not establish feasibility.
+
+Inspect the paired evaluation cases offline with `python -m ai_office.evaluate cases`. For an explicitly authorized paid evaluation, set the API key in the environment and use a fresh database:
+
+```sh
+python -m ai_office.evaluate run --db evaluation.db --dev-model DEV_MODEL --design-model DESIGN_MODEL --allow-provider-calls
+python -m ai_office.evaluate score --db evaluation.db
+```
+
+The run uses two independent meetings (up to eight calls, zero retries). The second command reads persisted answers without provider access. The evaluator checks whether each CEO independently selected the feasible option and cited the changing deployment fact in both cases. Missing pairs remain unscored. Read the actual tradeoffs and proposed experiments to judge their quality. This narrow public benchmark cannot establish general competence, creativity or improvement over a previous model.

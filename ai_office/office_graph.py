@@ -110,6 +110,14 @@ def task_graph(company, task_id):
             council = g.node("council", "Совет двух CEO", "council", 1,
                              {"Статус": meeting["status"], "Модели": json.loads(meeting["models"])})
             g.edge(root, council, "обсуждение")
+            brief = None
+            if "council_briefs" in tables:
+                record = company.db.execute("SELECT brief FROM council_briefs WHERE task_id=?", (task_id,)).fetchone()
+                brief = json.loads(record[0]) if record else None
+            if brief:
+                for fact_id, statement in brief["facts"].items():
+                    fact = g.node("fact/" + fact_id, fact_id, "fact", 4, {"Факт из задания": statement})
+                    g.edge(council, fact, "условие")
             for row in company.db.execute("SELECT * FROM council_turns WHERE task_id=? ORDER BY turn", (task_id,)):
                 data = dict(row)
                 turn = data["turn"]
@@ -119,6 +127,11 @@ def task_graph(company, task_id):
                 positions[turn] = key
                 g.edge(council, key, phase.lower())
                 g.edge(actor_node(row["actor"]), key, "автор")
+                if brief and data["position"] and "decision" in data["position"]:
+                    decision = data["position"]["decision"]
+                    data["Выбранный вариант"] = brief["options"][decision["choice"]]
+                    data["Альтернатива"] = brief["options"][decision["alternative"]]
+                    g.edge(key, "fact/" + decision["fact_id"], "обоснование")
                 if turn >= 2:
                     for initial in (0, 1):
                         g.edge(positions[initial], key, "рассмотрено")
