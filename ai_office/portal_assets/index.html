@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI Office · Кабинет владельца</title><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head>
+<body>
+<header><a class="brand" href="/" aria-label="AI Office"><span class="mark" aria-hidden="true">◈</span>AI Office <small>2.0</small></a><span class="headerline"></span><span class="muted">Кабинет владельца</span><button id="refresh" title="Обновить данные">↻ Обновить</button><span class="avatar" title="Владелец">В</span></header>
+<main><div class="intro"><div><div class="crumb">Рабочее пространство <span>/</span> Company OS</div><h1>Граф организации</h1></div><button class="primary" id="create">＋ Новая задача</button></div>
+<div id="message" role="status" aria-live="polite"></div>
+<section class="board">
+<nav aria-label="Навигация"><h2>Пространство</h2><button id="overview" class="navitem">◈ &nbsp; Организация</button><button id="systems" class="navitem">⌘ &nbsp; Архитектура</button>
+<div class="railhead"><h2>Задачи</h2><span id="taskcount">0</span></div><div id="tasks"></div></nav>
+<section class="canvasCol" aria-label="Интерактивный граф">
+<div class="canvasHead"><div><div class="eyebrow">КАРТА СВЯЗЕЙ</div><h2 id="gtitle">Организация</h2></div><span id="counts"></span></div>
+<div class="filters"><input id="search" type="search" placeholder="Найти узел…" aria-label="Поиск узла"><select id="kind" aria-label="Тип узлов"><option value="">Все типы</option></select><button id="next" title="Перейти к следующему совпадению">Найти</button></div>
+<div class="surface"><svg id="graph" role="group" aria-label="Узлы и связи. Tab для выбора узла, Enter для открытия"><defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1L7 4L0 7" fill="none" stroke="currentColor"/></marker></defs><g id="scene"></g></svg><div class="controls"><button id="minus" aria-label="Уменьшить">−</button><output id="zoom"></output><button id="plus" aria-label="Увеличить">＋</button><button id="fit" title="Вписать граф">Вписать</button></div></div>
+<div class="legend"><i></i> Управление <i></i> Сотрудники <i></i> Задачи и материалы</div></section>
+<aside aria-label="Инспектор узла"><div class="eyebrow">ИНСПЕКТОР</div><div id="details"></div></aside>
+</section></main>
+<dialog id="newtask"><form id="taskform"><h2>Новая задача</h2><label>Цель<textarea name="goal" required maxlength="2000" rows="4"></textarea></label><label>Исполнитель<select name="assignee"><option value="engineer">Инженер · Разработка</option><option value="designer">Дизайнер · Дизайн</option></select></label><p>Для приёмки потребуется артефакт и заключение аудитора.</p><div class="actions"><button type="button" id="cancel">Отмена</button><button class="primary" type="submit">Создать задачу</button></div><p id="formerror" role="alert"></p></form></dialog>
+</body></html>
