@@ -34,3 +34,27 @@ python -m ai_office.council --db office.db --task TASK_ID --dev-model DEV_MODEL 
 The CLI limits each meeting to four requests, 512 completion tokens per request, a 32 KiB instruction-and-prompt limit and a 30-second socket timeout. CLI retries default to zero. These are request limits, not a currency budget. Successful turns record the resolved model and reported token usage. A failed request may have unknown billable usage. A terminal result can be read again with the same task and routes. An interrupted in-flight call blocks replay until an operator investigates its outcome. Keep the database private.
 
 Offline verification uses the unittest command above. To explicitly authorize the one-request live gateway test, set AI_OFFICE_LIVE_TEST=1, OPENAI_API_KEY and AI_OFFICE_TEST_MODEL before running the suite.
+
+## Evidence-backed review
+
+Create tasks with `require_artifact=True` to require stored bytes at every submission. Existing tasks can switch to this policy by calling `submit_artifact`. The following calls belong to separate trusted roles in the task lifecycle:
+
+```python
+task = company.create_task("owner", "Verify the keyboard navigation tests", "engineer",
+                           require_artifact=True)
+company.start("engineer", task)
+submission = company.submit_artifact("engineer", task, test_report_bytes)
+report = company.read_artifact("auditor", task, submission)
+# After independently assessing the report, record the actual verdict and reason.
+company.review("auditor", task, accepted, reason, submission=submission)
+```
+
+Company OS accepts up to 1 MiB per submission and retains earlier revisions. A positive review records the verified SHA-256 digest. Owner approval rechecks the digest against that review. A separate eligibility check on the report's claims still belongs to the auditor. Legacy reference-only tasks continue to use their original review contract.
+
+For an authorized advisory model review of a UTF-8 artifact, the trusted local operator may run the following command before the auditor records the verdict. It sends the task goal and full selected text to OpenAI. Only use it with material approved for that provider. The combined request must fit the gateway's 32 KiB input limit.
+
+```sh
+python -m ai_office.audit --db office.db --task TASK_ID --submission VERSION_ID --model AUDIT_MODEL --allow-provider-calls
+```
+
+The audit CLI makes at most one model request per version. A supported or revise recommendation must quote a passage actually present in the evidence. An insufficient-evidence finding may omit the quote. The independent verdict and owner approval remain explicit operations.

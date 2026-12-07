@@ -22,6 +22,13 @@ class Request:
     prompt: str
     max_tokens: int = 512
 
+    def validate(self):
+        if not all(isinstance(s, str) and s.strip() for s in (self.model, self.system, self.prompt)):
+            raise ValueError("Explicit model, instructions and prompt required")
+        if (len(self.model) > 200 or len((self.system + self.prompt).encode()) > 32768
+                or type(self.max_tokens) is not int or not 1 <= self.max_tokens <= 2048):
+            raise ValueError("Request exceeds inference limits")
+
 
 @dataclass(frozen=True)
 class Reply:
@@ -44,12 +51,7 @@ class Gateway:
         self.retries = retries
 
     def complete(self, request: Request) -> Reply:
-        if not all(isinstance(s, str) and s.strip() for s in
-                   (request.model, request.system, request.prompt)):
-            raise ValueError("Explicit model, instructions and prompt required")
-        if (len(request.model) > 200 or len((request.system + request.prompt).encode()) > 32768
-                or type(request.max_tokens) is not int or not 1 <= request.max_tokens <= 2048):
-            raise ValueError("Request exceeds inference limits")
+        request.validate()
         for attempt in range(self.retries + 1):
             try:
                 return self.provider.complete(request, self.timeout)

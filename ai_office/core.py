@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import sqlite3
 from contextlib import contextmanager
@@ -45,6 +46,14 @@ class CompanyOS:
                 payload TEXT NOT NULL,
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             );
+            CREATE TABLE IF NOT EXISTS artifact_required(
+                task_id TEXT PRIMARY KEY REFERENCES tasks(id)
+            );
+            CREATE TABLE IF NOT EXISTS submissions(
+                id TEXT PRIMARY KEY, task_id TEXT NOT NULL REFERENCES tasks(id),
+                digest TEXT NOT NULL, content BLOB NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS submissions_by_task ON submissions(task_id);
         """)
 
     @contextmanager
@@ -70,7 +79,9 @@ class CompanyOS:
             raise KeyError(task_id)
         return dict(row)
 
-    def create_task(self, actor: str, goal: str, assignee: str) -> str:
+    def create_task(self, actor: str, goal: str, assignee: str, *, require_artifact: bool = False) -> str:
+        if type(require_artifact) is not bool:
+            raise ValueError("Explicit boolean required for artifact policy")
         employee = EMPLOYEES.get(assignee)
         if employee is None or employee.role != "specialist":
             raise ValueError("Task must be assigned to a registered specialist")
@@ -87,7 +98,11 @@ class CompanyOS:
                 "INSERT INTO tasks(id,goal,assignee,state) VALUES(?,?,?,?)",
                 (task_id, goal, assignee, "queued"),
             )
-            self._event(task_id, actor, "task.created", {"assignee": assignee, "goal": goal})
+            if require_artifact:
+                self.db.execute("INSERT INTO artifact_required VALUES(?)", (task_id,))
+            self._event(task_id, actor, "task.created", {
+                "assignee": assignee, "goal": goal, "require_artifact": require_artifact,
+            })
         return task_id
 
     def start(self, actor: str, task_id: str):
@@ -104,18 +119,52 @@ class CompanyOS:
         if not evidence.strip():
             raise ValueError("Evidence reference is required")
         with self._transaction():
-            task = self.task(task_id)
-            if actor != task["assignee"]:
-                raise PermissionError("Only assignee may submit")
-            if task["state"] != "running":
-                raise ValueError("Task must be running")
-            self.db.execute(
-                "UPDATE tasks SET state='review', evidence=?, review=NULL WHERE id=?",
-                (evidence, task_id),
-            )
-            self._event(task_id, actor, "task.submitted", {"evidence": evidence})
+            self._check_submission(actor, task_id)
+            if self._requires_artifact(task_id):
+                raise ValueError("This task requires submit_artifact")
+            self._submit_for_review(actor, task_id, evidence, {})
 
-    def review(self, actor: str, task_id: str, accepted: bool, reason: str):
+    def _requires_artifact(self, task_id):
+        return self.db.execute("SELECT 1 FROM artifact_required WHERE task_id=?", (task_id,)).fetchone() is not None
+
+    def _check_submission(self, actor, task_id):
+        task = self.task(task_id)
+        if actor != task["assignee"]:
+            raise PermissionError("Only assignee may submit")
+        if task["state"] != "running":
+            raise ValueError("Task must be running")
+
+    def _submit_for_review(self, actor, task_id, evidence, metadata):
+        self.db.execute("UPDATE tasks SET state='review', evidence=?, review=NULL WHERE id=?",
+                        (evidence, task_id))
+        self._event(task_id, actor, "task.submitted", {"evidence": evidence, **metadata})
+
+    def submit_artifact(self, actor: str, task_id: str, content: bytes) -> str:
+        if not isinstance(content, bytes) or not 0 < len(content) <= 1048576:
+            raise ValueError("Supply 1 to 1048576 bytes of evidence")
+        with self._transaction():
+            self._check_submission(actor, task_id)
+            # Once bytes are submitted, later revisions also require managed evidence.
+            self.db.execute("INSERT OR IGNORE INTO artifact_required VALUES(?)", (task_id,))
+            submission = uuid4().hex
+            digest = hashlib.sha256(content).hexdigest()
+            self.db.execute("INSERT INTO submissions VALUES(?,?,?,?)", (submission, task_id, digest, content))
+            self._submit_for_review(actor, task_id, submission, {"sha256": digest, "bytes": len(content)})
+        return submission
+
+    def _verified_artifact(self, task_id, submission):
+        row = self.db.execute("SELECT digest,content FROM submissions WHERE task_id=? AND id=?",
+                              (task_id, submission)).fetchone()
+        if row is None or hashlib.sha256(row["content"]).hexdigest() != row["digest"]:
+            raise ValueError("Missing or damaged evidence")
+        return row
+
+    def read_artifact(self, actor: str, task_id: str, submission: str) -> bytes:
+        if actor not in ("owner", "auditor", self.task(task_id)["assignee"]):
+            raise PermissionError("No access to this task's evidence")
+        return self._verified_artifact(task_id, submission)["content"]
+
+    def review(self, actor: str, task_id: str, accepted: bool, reason: str, *, submission: str | None = None):
         if actor != "auditor":
             raise PermissionError("Independent auditor required")
         if type(accepted) is not bool or not reason.strip():
@@ -124,18 +173,38 @@ class CompanyOS:
             task = self.task(task_id)
             if task["state"] != "review":
                 raise ValueError("Task is not awaiting review")
+            metadata = {"accepted": accepted, "reason": reason}
+            if self._requires_artifact(task_id):
+                if task["evidence"] != submission or submission is None:
+                    raise ValueError("Verdict must identify the current submission")
+                metadata["submission"] = submission
+                if accepted:
+                    metadata["sha256"] = self._verified_artifact(task_id, submission)["digest"]
             state = "awaiting_owner" if accepted else "revision"
             self.db.execute("UPDATE tasks SET state=?, review=? WHERE id=?", (state, reason, task_id))
-            self._event(task_id, actor, "task.reviewed", {"accepted": accepted, "reason": reason})
+            self._event(task_id, actor, "task.reviewed", metadata)
 
     def approve(self, actor: str, task_id: str):
         if actor != "owner":
             raise PermissionError("Owner approval required")
         with self._transaction():
-            if self.task(task_id)["state"] != "awaiting_owner":
+            task = self.task(task_id)
+            if task["state"] != "awaiting_owner":
                 raise ValueError("Independent acceptance required first")
+            metadata = {}
+            if self._requires_artifact(task_id):
+                digest = self._verified_artifact(task_id, task["evidence"])["digest"]
+                verdict = self.db.execute(
+                    "SELECT payload FROM events WHERE task_id=? AND kind='task.reviewed' "
+                    "AND actor='auditor' ORDER BY seq DESC LIMIT 1", (task_id,)
+                ).fetchone()
+                review = json.loads(verdict["payload"]) if verdict else {}
+                if (review.get("accepted") is not True or review.get("sha256") != digest
+                        or review.get("submission") != task["evidence"]):
+                    raise ValueError("Artifact does not match the auditor's acceptance")
+                metadata = {"submission": task["evidence"], "sha256": digest}
             self.db.execute("UPDATE tasks SET state='completed' WHERE id=?", (task_id,))
-            self._event(task_id, actor, "task.approved", {})
+            self._event(task_id, actor, "task.approved", metadata)
 
     def events(self, task_id: str) -> list[dict]:
         return [

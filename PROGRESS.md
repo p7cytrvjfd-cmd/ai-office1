@@ -27,3 +27,9 @@ Baseline: all five existing tests passed on Python 3.12 after allowing access to
 Implemented ai_office/gateway.py, ai_office/council.py and tests/test_cognition.py. Ran python -m unittest discover -s tests -v: 13 passed, one opt-in live provider test skipped. Tested the HTTP contract at the transport boundary, bounded retries, invalid positions and token accounting, isolated first positions, identical review context, escalation, idempotent completion, interruption and preservation of task gates. Ran python -m ai_office and python -m ai_office.council --help.
 
 Live inference and proposal quality await an explicitly funded provider run. No verified autonomous implementation by engineers or designers. Further work includes model-based independent review, durable monetary reservations, operator reconciliation of uncertain requests and evidence validation before execution.
+
+## Evidence and independent audit checkpoint
+
+Implemented optional mandatory artifact submission, version-scoped access and review, digest checks at acceptance and owner approval, and a one-request advisory text audit. Prior reference-based tasks remain compatible. New submissions can promote a legacy task to require stored evidence for later revisions.
+
+Verified on Python 3.12 with python -m unittest discover -s tests -v: 21 passed, one opt-in provider test skipped. New regressions cover legacy schema reopen, stale reviews, scope, corruption, atomic rollback, false quotations, malformed input and advisory-only operation. The demo and audit CLI help ran successfully. Captured an actual suite run, submitted its 2518-byte output and retrieved identical bytes as the auditor (SHA-256 10cbc0e5e4578771463b7cb4d56c975ecd8c66bd05e3c904818b567927c3b704). Model behavior remains unvalidated on a live provider. Evidence storage has a per-artifact limit and no project-wide storage quota yet.
