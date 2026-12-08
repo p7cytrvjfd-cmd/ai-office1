@@ -1,4 +1,5 @@
-"""Bounded, text-only inference. Provider errors never include request/response bodies."""
+"""Bounded inference. Provider errors never include request/response bodies."""
+import base64
 from dataclasses import dataclass
 from http.client import HTTPSConnection, HTTPException
 import json
@@ -21,6 +22,7 @@ class Request:
     system: str
     prompt: str
     max_tokens: int = 512
+    images: tuple[bytes, ...] = ()
 
     def validate(self):
         if not all(isinstance(s, str) and s.strip() for s in (self.model, self.system, self.prompt)):
@@ -28,6 +30,11 @@ class Request:
         if (len(self.model) > 200 or len((self.system + self.prompt).encode()) > 32768
                 or type(self.max_tokens) is not int or not 1 <= self.max_tokens <= 2048):
             raise ValueError("Request exceeds inference limits")
+        if len(self.images) > 8 or any(
+            not isinstance(img, bytes) or not img.startswith(b"\xff\xd8") or len(img) > 100000
+            for img in self.images
+        ):
+            raise ValueError("Up to eight bounded JPEG frames are supported")
 
 
 @dataclass(frozen=True)
@@ -77,11 +84,19 @@ class OpenAIChat:
             raise GatewayError(f"{self.key_name} is required")
 
     def complete(self, request: Request, timeout: float) -> Reply:
+        content = request.prompt
+        if request.images:
+            content = [{"type": "text", "text": request.prompt}]
+            for img in request.images:
+                content.append({"type": "image_url", "image_url": {
+                    "url": "data:image/jpeg;base64," + base64.b64encode(img).decode("ascii"),
+                    "detail": "low",
+                }})
         body = json.dumps({
             "model": request.model, self.token_parameter: request.max_tokens,
             **self.options, "messages": [
                 {"role": "system", "content": request.system},
-                {"role": "user", "content": request.prompt},
+                {"role": "user", "content": content},
             ],
         })
         connection = HTTPSConnection(self.host, timeout=timeout)

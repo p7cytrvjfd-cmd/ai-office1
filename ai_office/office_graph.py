@@ -12,7 +12,9 @@ EVENTS = {"task.created": "Задача поставлена", "task.started": "
           "task.approved": "Принято владельцем", "council.requested": "Запрос позиции CEO",
           "council.position": "Позиция CEO записана", "council.failed": "Ошибка совещания",
           "audit.requested": "Запрошена оценка", "audit.reported": "Оценка получена",
-          "audit.failed": "Ошибка оценки"}
+          "audit.failed": "Ошибка оценки", "reel.model_requested": "Запрос по монтажу Reels",
+          "reel.model_replied": "Ответ модели Reels", "reel.run_failed": "Сбой монтажа",
+          "reel.visual_review_recorded": "Визуальное заключение по Reels"}
 
 
 class Graph:

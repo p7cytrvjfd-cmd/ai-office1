@@ -104,3 +104,13 @@ python -m ai_office.academy --db office.db train --actor dev-ceo --budget-usd 0.
 GEPA 0.1.4 proposes one revision to the selected CEO practice. Training and reflection use the gateway and GPT-4.1 mini. Two separate holdout cases compare it with the current practice via the council's initial-position request builder and validator. The database records per-request reservations and reported costs; the limit applies to one run. The report becomes a versioned evidence artifact. A candidate must be selected by GEPA, improve at least one holdout without a regression, pass independent artifact review and receive owner approval. Then the owner can run `python -m ai_office.academy --db office.db activate --task TASK_ID`. New brief-enabled meetings snapshot the active version. Restore the built-in practice with `python -m ai_office.academy --db office.db rollback --actor dev-ceo`. An interrupted experiment retains its ledger; starting train again authorizes a separate run.
 
 The brief-enabled development role includes an adaptation of Superpowers verification-before-completion. The design role includes an adaptation of Anthropic webapp-testing. Source revisions travel with the frozen context. These text practices confer no shell or browser permissions. License notices are included in ai_office/intelligence_library.
+
+### Footage editing and visual review
+
+Use an isolated local directory, an existing queued design task, one source clip (2.5–60 s), a trusted FFmpeg binary and an OpenRouter key.
+
+```sh
+python -m ai_office.reel --db office.db --task TASK_ID --source input.mp4 --output reel-output --ffmpeg PATH_TO_FFMPEG --budget-usd 0.20 --allow-provider-calls
+```
+
+The editor receives eight timestamped thumbnails and selects a bounded cut list or specifies missing footage. The renderer accepts only validated time ranges and verifies dimensions, duration and decoding. A separate model reviews the rendered sample, or the original sample if reshooting was recommended. SQLite stores a versioned report and the file hash. The visual finding is advisory and leaves the task awaiting the existing independent verdict. Only thumbnails and the task brief go to the provider. Successful outputs and reported costs are recorded. An interrupted run remains visible in the journal and requires operator inspection before any further calls.
