@@ -18,6 +18,8 @@ from .competency import CompetencyEngine
 from .learning import LearningRuntime
 from .orchestrator import Orchestrator
 from .command_center import snapshot as command_snapshot
+from .command_control import apply as command_apply
+from .budget import BudgetError
 
 ASSETS = Path(__file__).with_name("portal_assets")
 STATIC = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
@@ -101,6 +103,8 @@ class Handler(BaseHTTPRequestHandler):
                     if match := re.fullmatch("/api/artifact/(" + ID + ")/(" + ID + ")", self.path):
                         data = company.read_artifact("owner", match[1], match[2])
                         return self.send(200, data, "application/octet-stream", attachment=True)
+                elif match := re.fullmatch("/api/command/(" + ID + ")/control", self.path):
+                    return self.send(200, command_apply(company, "owner", match[1], self.json_body()))
                 elif self.path == "/api/tasks":
                     data = self.json_body()
                     if (not isinstance(data, dict) or set(data) - {"goal", "assignee", "project"} or
@@ -134,7 +138,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send(404, {"error": "Не найдено"})
         except KeyError:
             self.send(404, {"error": "Запись не найдена"})
-        except (ValueError, TypeError, RecursionError):
+        except (ValueError, TypeError, RecursionError, BudgetError):
             self.send(409, {"error": "Операция отклонена. Проверьте данные и актуальное состояние задачи."})
         except sqlite3.OperationalError:
             self.send(503, {"error": "База временно недоступна"})

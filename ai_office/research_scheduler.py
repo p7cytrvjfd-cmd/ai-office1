@@ -1,6 +1,6 @@
 """Bounded idle research ticks; persistent inbox, explicit network opt-in."""
 import argparse
-from contextlib import closing
+from contextlib import closing, nullcontext
 from datetime import datetime, timezone
 import json
 import time
@@ -72,7 +72,7 @@ class ResearchScheduler:
             raise ValueError("Daily tick limit must be 1–24")
         if public_query is not None and not text_ok(public_query,200):
             raise ValueError("Use a short public search query, no confidential data")
-        with self.company._transaction():
+        with (nullcontext() if self.db.in_transaction else self.company._transaction()):
             if not self.db.execute("SELECT 1 FROM projects WHERE id=?",(project,)).fetchone():
                 raise KeyError(project)
             self.db.execute("""
@@ -87,7 +87,7 @@ class ResearchScheduler:
             raise PermissionError("Owner required")
         if type(enabled) is not bool:
             raise ValueError("Explicit enable/disable required")
-        with self.company._transaction():
+        with (nullcontext() if self.db.in_transaction else self.company._transaction()):
             if not self.db.execute("UPDATE research_policies SET enabled=? WHERE project_id=?",
                                    (int(enabled),project)).rowcount:
                 raise KeyError(project)

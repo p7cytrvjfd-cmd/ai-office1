@@ -39,6 +39,19 @@ class PortalTests(unittest.TestCase):
         self.assertEqual(self.request("POST", "/api/tasks", {}, Origin="https://example.com")[0], 403)
         self.assertEqual(self.request("POST", "/api/tasks", {"actor": "auditor"})[0], 409)
 
+    def test_command_controls_http(self):
+        status,raw=self.request("POST","/api/projects",{"name":"Pilot","brief":""})
+        project=json.loads(raw)["id"]
+        path="/api/command/"+project
+        snapshot=json.loads(self.request("GET",path)[1])
+        body={"action":"budget","revision":snapshot["controls"]["budget"]["revision"],
+              "args":{"limit_micros":10000,"reserve_micros":1000}}
+        self.assertEqual(self.request("POST",path+"/control",body,Authorization="wrong")[0],401)
+        self.assertEqual(self.request("POST",path+"/control",body,Origin="https://example.com")[0],403)
+        self.assertEqual(self.request("POST",path+"/control",body)[0],200)
+        self.assertEqual(self.request("POST",path+"/control",body)[0],409)
+        self.assertEqual(json.loads(self.request("GET",path)[1])["budget"]["limit_micros"],10000)
+
     def test_graph_and_owner_gate(self):
         goal = "Verify a report"
         status, raw = self.request("POST", "/api/tasks", {"goal": goal, "assignee": "engineer"})

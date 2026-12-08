@@ -5,7 +5,49 @@ if(location.hash){sessionStorage.setItem("office.session",token);history.replace
 const titles={overview:"Command Center",knowledge:"Knowledge Graph",competency:"Competency",learning:"Evolution Lab",research:"Research Intelligence",models:"Model Routing"};
 let view="overview",snapshot=null,serial=0,focus="",query="";
 function el(tag,text,cls){const x=document.createElement(tag);if(text!==undefined)x.textContent=String(text);if(cls)x.className=cls;return x;}
-async function api(path){const res=await fetch(path,{headers:{Authorization:"Bearer "+token},cache:"no-store"});if(!res.ok)throw Error("Ошибка загрузки: HTTP "+res.status);return res.json();}
+async function api(path,body){const opts={headers:{Authorization:"Bearer "+token},cache:"no-store"};if(body!==undefined){opts.method="POST";opts.headers["Content-Type"]="application/json";opts.body=JSON.stringify(body);}const res=await fetch(path,opts);if(!res.ok)throw Error("Операция отклонена: HTTP "+res.status+" — обновите данные.");return res.json();}
+let changing=false;
+async function control(project,action,resource,args,button,message){
+  if(changing||!resource?.revision||$("project").value!==project)return;
+  if(!confirm(message))return;
+  changing=true;button.disabled=true;$("project").disabled=true;$("refresh").disabled=true;
+  try{await api("/api/command/"+encodeURIComponent(project)+"/control",{action,revision:resource.revision,args});await refresh();$("status").textContent+=" · Изменение сохранено";}
+  catch(e){$("status").textContent=e.message;}
+  finally{changing=false;button.disabled=false;$("project").disabled=false;$("refresh").disabled=false;}
+}
+function controlButton(box,label,fn){const b=el("button",label,"control-button");b.onclick=()=>fn(b);box.append(b);return b;}
+function field(form,label,type,val,min,max){const l=el("label",label),i=el("input");i.type=type;i.value=val??"";if(min!==undefined)i.min=String(min);if(max!==undefined)i.max=String(max);l.append(i);form.append(l);return i;}
+function usdMicros(raw){if(!/^(0|[1-9]\d{0,6})(\.\d{1,6})?$/.test(raw))throw Error("Введите сумму в USD, до 6 знаков после точки");const [whole,fraction=""]=raw.split(".");return Number(whole)*1000000+Number(fraction.padEnd(6,"0"));}
+function budgetControls(box,s){
+  const resource=s.controls?.budget;if(!resource)return;
+  const form=el("div",undefined,"control-form"),v=resource.value;
+  const limit=field(form,"Лимит проекта, USD","text",v?(v.limit_micros/1e6).toFixed(6):"");
+  const reserve=field(form,"Резерв на один запрос, USD","text",v?(v.reserve_micros/1e6).toFixed(6):"");
+  limit.inputMode=reserve.inputMode="decimal";box.append(form);
+  box.append(el("p","Изменение лимита не отправляет запросы. Резерв — оценка, не жёсткий лимит провайдера.","muted"));
+  controlButton(box,"Сохранить бюджет",b=>{try{const a={limit_micros:usdMicros(limit.value.trim()),reserve_micros:usdMicros(reserve.value.trim())};control(s.project.id,"budget",resource,a,b,"Изменить лимит проекта "+s.project.name+" на "+money(a.limit_micros)+" и резерв на "+money(a.reserve_micros)+"?");}catch(e){$("status").textContent=e.message;}});
+}
+function researchControls(box,s){
+  const resource=s.controls?.research;if(!resource)return;const v=resource.value;
+  const form=el("div",undefined,"control-form");
+  const interval=field(form,"Интервал, секунды","number",v?.interval_seconds??900,60,86400);
+  const quota=field(form,"Циклов в сутки","number",v?.daily_ticks??4,1,24);
+  const query=field(form,"Публичный запрос GitHub (необязательно)","text",v?.public_query??"");query.maxLength=200;
+  box.append(form);box.append(el("p","Не вводите конфиденциальные сведения. Сохранение политики отключает исследования до отдельного включения.","muted"));
+  controlButton(box,"Сохранить политику",b=>control(s.project.id,"research_configure",resource,{interval_seconds:Number(interval.value),daily_ticks:Number(quota.value),public_query:query.value.trim()||null},b,"Сохранить политику и отключить исследования?"));
+  if(v)controlButton(box,v.enabled?"Отключить исследования":"Включить исследования",b=>control(s.project.id,"research_enable",resource,{enabled:!v.enabled},b,v.enabled?"Запретить новые исследовательские циклы?":"Разрешить будущие циклы? Сейчас запросы не запускаются."));
+}
+function cycleControls(box,s,c){
+  const resource=s.controls?.cycles?.[c.cycle],v=resource?.value;
+  if(!v){box.append(el("p","Управление недоступно: проверьте целостность данных.","muted"));return;}
+  controlButton(box,c.paused?"Возобновить":"Пауза",b=>control(s.project.id,"cycle_pause",resource,{cycle:c.cycle,paused:!c.paused},b,c.paused?"Разрешить новые этапы этого цикла?":"Приостановить новые этапы? Уже запущенный запрос не прерывается."));
+  const d=v.decision;if(!d)return;
+  const preview=el("div",undefined,"decision-preview");preview.append(el("h3",d.action==="convert"?"Предложенная методика":"Проверенное сравнение"));
+  if(d.action==="convert")preview.append(fields(d.proposal),fields({"SHA-256":d.proposal_sha256}));
+  else preview.append(fields({"Текущая методика":d.baseline,"Новая методика":d.candidate,"SHA-256 отчёта":d.report_sha256}),fields(d.outcome),fields(d.report));
+  box.append(preview);
+  controlButton(box,d.action==="convert"?"Принять как кандидата":"Внедрить новую методику",b=>control(s.project.id,"cycle_decide",resource,{cycle:c.cycle,decision:d.action},b,d.action==="convert"?"Создать неактивного кандидата для последующего испытания?":"Активировать проверенную версию навыка?"));
+}
 function value(v){return v===null||v===undefined?"—":typeof v==="boolean"?(v?"Да":"Нет"):String(v);}
 function money(v){return v===null||v===undefined?"—":"$"+(v/1e6).toFixed(6);}
 function percent(v){return v===null||v===undefined?"Нет данных":(v/100).toFixed(1)+"%";}
@@ -16,15 +58,15 @@ function table(box,headers,rows){if(!rows.length){box.append(el("p","Нет за
 function short(v){return v?String(v).slice(0,10):"—";}
 function overview(s){const grid=el("div",undefined,"metrics");$("content").append(grid);
 const t=s.tasks;metric(grid,"Всего задач",Object.values(t).reduce((a,b)=>a+b,0));metric(grid,"В работе",t.running||0);metric(grid,"На проверке",(t.review||0)+(t.awaiting_owner||0));metric(grid,"Завершено",t.completed||0);
-const b=panel("Расходы проекта");if(s.budget){b.append(fields({"Лимит":money(s.budget.limit_micros),"Списано":money(s.budget.spent),"Зарезервировано":money(s.budget.held),"Доступно":money(s.budget.available),"Невыясненных списаний":s.budget.unresolved}));b.append(el("p","Только операции, зарегистрированные в бюджетном реестре ORDO. Не баланс провайдера.","muted"));}else b.append(el("p","Бюджет не настроен","empty"));
+const b=panel("Расходы проекта");if(s.budget){b.append(fields({"Лимит":money(s.budget.limit_micros),"Списано":money(s.budget.spent),"Зарезервировано":money(s.budget.held),"Доступно":money(s.budget.available),"Невыясненных списаний":s.budget.unresolved}));b.append(el("p","Только операции, зарегистрированные в бюджетном реестре ORDO. Не баланс провайдера.","muted"));}else b.append(el("p","Бюджет не настроен","empty"));budgetControls(b,s);
 const d=panel("Следующее действие диспетчера"),p=s.dispatch.plan;d.append(fields({"Статус":p.state,"Действие":p.action,"Причина":p.reason,"ID":p.identity,"Требуется разрешение":p.permission}));
 table(d,["Блокировка","ID","Причина"],p.blockers.map(x=>[x.kind,short(x.id),x.reason]));
 table(panel("Ожидают решения"),["Тип","ID","Статус"],p.reviews.map(x=>[x.kind,short(x.id),x.state]));
 table(panel("Последние задания"),["Задача","Исполнитель","Статус"],s.queue.map(x=>[x.goal,x.actor,x.status]));
 table(panel("История диспетчера"),["Время UTC","Действие","Статус","Целостность плана"],s.dispatch.history.map(x=>[x.created_at,x.action,x.state,x.plan_intact]));}
 function competency(s){table(panel("Оценки активных навыков"),["Навык","Протокол","Результат","Цель","Случаи","Критические","Статус"],s.competency.map(x=>[x.name,x.protocol,percent(x.pass_rate_bp),percent(x.target_bp),x.cases,x.critical,x.state]));$("content").append(el("p","Это измерения конкретной методики в конкретном протоколе, не общий интеллект сотрудника.","muted"));}
-function learning(s){const box=panel("Циклы саморазвития");if(!s.learning.length)box.append(el("p","Нет зарегистрированных циклов","empty"));for(const c of s.learning){const r=el("article",undefined,"record");r.append(el("h3",c.state),fields({"Цикл":c.cycle,"Навык":c.skill,"Пауза":c.paused,"Следующий шаг":c.next_action,"Гипотеза":c.hypothesis,"Эксперимент":c.trial,"Задача отчёта":c.report_task}));if(c.outcome)r.append(fields(c.outcome));box.append(r);}}
-function research(s){const box=panel("Политика исследований");box.append(s.research.policy?fields(s.research.policy):el("p","Политика не настроена","empty"));table(panel("Исследовательская очередь"),["Тип","Статус","Источник"],s.research.inbox.map(x=>[x.kind,x.state,x.source_key]));}
+function learning(s){const box=panel("Циклы саморазвития");if(!s.learning.length)box.append(el("p","Нет зарегистрированных циклов","empty"));for(const c of s.learning){const r=el("article",undefined,"record");r.append(el("h3",c.state),fields({"Цикл":c.cycle,"Навык":c.skill,"Пауза":c.paused,"Следующий шаг":c.next_action,"Гипотеза":c.hypothesis,"Эксперимент":c.trial,"Задача отчёта":c.report_task}));if(c.outcome)r.append(fields(c.outcome));cycleControls(r,s,c);box.append(r);}}
+function research(s){const box=panel("Политика исследований");box.append(s.research.policy?fields(s.research.policy):el("p","Политика не настроена","empty"));researchControls(box,s);table(panel("Исследовательская очередь"),["Тип","Статус","Источник"],s.research.inbox.map(x=>[x.kind,x.state,x.source_key]));}
 function models(s){table(panel("Маршруты моделей"),["Специалист","Вид работы","Модель","Включена","Принято","Средняя стоимость","Наблюдения"],s.routes.map(x=>[x.specialist,x.workload,x.provider+" / "+x.model,!!x.enabled,percent(x.pass_rate_bp),money(x.mean_cost_micros),x.samples]));$("content").append(el("p","Наблюдательная статистика принятых артефактов, не сравнительный бенчмарк.","muted"));}
 const ns="http://www.w3.org/2000/svg";
 function svg(tag,attrs,parent){const x=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))x.setAttribute(k,String(v));parent.append(x);return x;}

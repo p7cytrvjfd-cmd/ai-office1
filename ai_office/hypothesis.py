@@ -1,6 +1,6 @@
 """Budgeted, supervised hypothesis generation from recorded failure leads."""
 import argparse
-from contextlib import closing
+from contextlib import closing, nullcontext
 import json
 from uuid import uuid4
 
@@ -160,7 +160,7 @@ class HypothesisEngine:
     def convert(self,actor,run):
         if actor!="owner":
             raise PermissionError("Owner required")
-        with self.company._transaction():
+        with (nullcontext() if self.db.in_transaction else self.company._transaction()):
             row=self._run(run)
             if row["state"]!="proposed":
                 raise ValueError("Select a generated proposal")

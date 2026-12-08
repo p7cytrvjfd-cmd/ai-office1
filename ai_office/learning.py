@@ -199,7 +199,7 @@ class LearningRuntime:
             raise PermissionError("Owner required")
         if type(paused) is not bool:
             raise ValueError("Explicit pause state required")
-        with self.company._transaction():
+        with (nullcontext() if self.db.in_transaction else self.company._transaction()):
             self._load(cycle)
             self.db.execute("UPDATE learning_cycles SET paused=? WHERE id=?",(int(paused),cycle))
             self._event(cycle,"learning.paused",{"paused":paused})
@@ -207,7 +207,7 @@ class LearningRuntime:
     def _admit(self,actor,cycle):
         if actor!="owner":
             raise PermissionError("Owner required")
-        with self.company._transaction():
+        with (nullcontext() if self.db.in_transaction else self.company._transaction()):
             row,cfg=self._load(cycle)
             state=self._status(cycle)
             policy=self.db.execute("SELECT enabled FROM research_policies WHERE project_id=?",(row["project_id"],)).fetchone()

@@ -1,6 +1,6 @@
 """Versioned practices and supervised paired evaluation. No autonomous promotion."""
 import argparse
-from contextlib import closing
+from contextlib import closing, nullcontext
 import hashlib
 import json
 import re
@@ -260,7 +260,7 @@ class SkillRegistry:
     def promote(self,actor,trial):
         if actor != "owner":
             raise PermissionError("Owner required")
-        with self.company._transaction():
+        with (nullcontext() if self.db.in_transaction else self.company._transaction()):
             row,plan = self._trial(trial)
             skill = self._skill(row["skill_id"])
             if skill["active_version"]!=row["baseline"] or skill["generation"]!=row["generation"]:

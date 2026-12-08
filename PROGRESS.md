@@ -127,3 +127,6 @@ Added project-scoped read-only dispatch planning, bounded run, exact specialist/
 
 ## Command Center checkpoint
 Added monochrome read-only owner dashboard connected to project database snapshot, six sections, interactive knowledge graph and provenance, ledger/queue/dispatch/learning/competency/research/model statistics. Preserved legacy task actions. Three tests authored and JS syntax check added. Previous orchestrator CI 48174770217: 161 discovered, 158 passed, 3 skipped. No paid calls. Browser visual validation remains separate. See docs/command-center.md.
+
+## Interactive controls checkpoint
+Added scoped owner local budget/research/cycle controls, verified proposal/report previews, atomic optimistic revision fencing, same-origin session checks and explicit confirmations. Six tests authored. Previous CI 48175966474: 164 discovered, 161 passed, 3 skipped. No paid calls; CLI remains execution path. No chat/live push/model route editor yet.

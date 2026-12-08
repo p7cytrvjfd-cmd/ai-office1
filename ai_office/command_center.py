@@ -8,6 +8,7 @@ from .learning import LearningRuntime
 from .orchestrator import Orchestrator
 from .research_scheduler import _has_table
 from .model_router import ModelRouter
+from .command_control import controls
 
 LIMIT=100
 
@@ -66,4 +67,5 @@ def snapshot(company,actor,project):
                 "research":{"policy":dict(research_policy) if research_policy else None,"inbox":inbox},
                 "learning":learning["cycles"],"competency":CompetencyEngine(company).profile(actor,project)["assessments"],
                 "dispatch":{"plan":dispatch.plan(actor,project),"history":history},"knowledge":knowledge,
+                "controls":controls(company,project,learning["cycles"]) if actor=="owner" else None,
                 "list_limit":LIMIT,"origin":"local_database_snapshot"}

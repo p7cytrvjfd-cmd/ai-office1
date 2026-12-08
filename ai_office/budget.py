@@ -1,6 +1,6 @@
 """Durable project spending reservations for supervised specialist calls."""
 import argparse
-from contextlib import closing
+from contextlib import closing, nullcontext
 from decimal import Decimal, InvalidOperation, ROUND_CEILING
 import json
 
@@ -81,7 +81,7 @@ class BudgetLedger:
         bounded_int(reserve,positive=True)
         if reserve > limit:
             raise ValueError("Per-call reservation exceeds project limit")
-        with self.company._transaction():
+        with (nullcontext() if self.db.in_transaction else self.company._transaction()):
             if not self.db.execute("SELECT 1 FROM projects WHERE id=?",(project,)).fetchone():
                 raise KeyError(project)
             totals = self._totals(project)
