@@ -1,7 +1,9 @@
 """Durable execution queue for specialist work."""
+import json
 from uuid import uuid4
 
 from .core import CompanyOS
+from .browser_checks import CSS, PROFILES
 
 
 class JobQueue:
@@ -17,16 +19,21 @@ class JobQueue:
                 WHERE status IN ('queued','running');
             CREATE TABLE IF NOT EXISTS workspace_jobs(
                 job_id TEXT PRIMARY KEY REFERENCES work_jobs(id), snapshot TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS workspace_check_plans(
+                job_id TEXT PRIMARY KEY REFERENCES workspace_jobs(job_id), profile TEXT NOT NULL);
         """)
 
-    def enqueue(self, task_id, *, snapshot=None):
+    def enqueue(self, task_id, *, snapshot=None, check=None):
+        if check is not None and (check not in PROFILES or not snapshot or set(json.loads(snapshot)) != {CSS}):
+            raise ValueError("Select a registered profile and only the portal stylesheet")
         with self.company._transaction():
             existing = self.db.execute(
-                """SELECT id,(SELECT snapshot FROM workspace_jobs WHERE job_id=work_jobs.id) AS snapshot
+                """SELECT id,(SELECT snapshot FROM workspace_jobs WHERE job_id=work_jobs.id) AS snapshot,
+                   (SELECT profile FROM workspace_check_plans WHERE job_id=work_jobs.id) AS profile
                    FROM work_jobs WHERE task_id=? AND status IN ('queued','running')""", (task_id,)
             ).fetchone()
             if existing:
-                if existing["snapshot"] != snapshot:
+                if existing["snapshot"] != snapshot or existing["profile"] != check:
                     raise ValueError("Task already has a job with different inputs")
                 return existing["id"]
             task = self.company.task(task_id)
@@ -37,8 +44,11 @@ class JobQueue:
                 VALUES(?,?,?,?,?,'queued')""", (job_id, task_id, task["assignee"], task["state"], task["evidence"]))
             if snapshot is not None:
                 self.db.execute("INSERT INTO workspace_jobs VALUES(?,?)", (job_id, snapshot))
+            if check is not None:
+                self.db.execute("INSERT INTO workspace_check_plans VALUES(?,?)", (job_id, check))
             self.company._event(task_id, "owner", "work.queued", {"job": job_id, "assignee": task["assignee"],
-                                "mode": "workspace" if snapshot is not None else "markdown"})
+                                "mode": "workspace" if snapshot is not None else "markdown",
+                                **({"check": check} if check else {})})
             return job_id
 
     def claim(self, actor, provider, model, *, workspace=False):

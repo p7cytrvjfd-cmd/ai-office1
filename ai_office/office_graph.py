@@ -95,6 +95,8 @@ def architecture():
          "Инженер и дизайнер получают цель, бриф своего проекта и замечания. Результат передаётся аудитору."),
         ("workspace", "Рабочие файлы", "system", 2, "ai_office/workspace.py",
          "Фиксирует выбранные исходники, применяет точные правки в артефакте и сохраняет отчёт проверки для версии."),
+        ("browser-runner", "Браузерные проверки", "system", 2, "ai_office/browser_checks.py",
+         "Сравнивает исходные и изменённые стили кабинета на двух ширинах и прикладывает измерения к версии."),
     ]
     for key, title, kind, column, source, purpose in components:
         g.node(key, title, kind, column, {"Назначение": purpose, "Исходный код": source})
@@ -108,6 +110,7 @@ def architecture():
         ("portal","queue","поставить или остановить"), ("worker","queue","берёт и сдаёт задание"),
         ("worker","gateway","запрос модели"), ("queue","sqlite","состояние и журнал"),
         ("workspace","queue","берёт рабочее задание"), ("workspace","gateway","запрашивает правки"),
+        ("workspace","browser-runner","запускает сценарий"), ("browser-runner","sqlite","измерения для аудитора"),
     ]:
         g.edge(source, target, label)
     return g.result()
@@ -125,8 +128,9 @@ def task_graph(company, task_id):
     def actor_node(actor):
         if actor not in actors:
             person = EMPLOYEES.get(actor)
-            actors[actor] = g.node("actor/" + actor, NAMES.get(actor, actor),
-                                   person.role if person else "owner", 0, {"ID": actor})
+            system = actor == "browser-runner"
+            actors[actor] = g.node("actor/" + actor, "Браузерные проверки" if system else NAMES.get(actor, actor),
+                                   person.role if person else ("system" if system else "owner"), 0, {"ID": actor})
         return actors[actor]
 
     g.edge(actor_node(task["assignee"]), root, "исполняет")

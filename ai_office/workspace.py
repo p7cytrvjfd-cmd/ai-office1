@@ -11,6 +11,7 @@ from tempfile import mkdtemp
 import tomllib
 
 from .core import CompanyOS
+from . import browser_checks
 from .gateway import GatewayError, Request, configured_gateway
 from .jobs import JobQueue
 from .worker import ROLES
@@ -140,10 +141,18 @@ def execute_workspace(queue, gateway, actor, model):
         report = changeset(sources, reply.text)
         artifact = json.dumps(report, ensure_ascii=False).encode()
         version = queue.complete(job["id"], artifact, {**usage, "files": [item["path"] for item in report["files"]]})
-        return {"task": task["id"], "job": job["id"], "submission": version, **usage}
     except (GatewayError, ValueError, SyntaxError, RecursionError) as exc:
         queue.fail(job["id"], type(exc).__name__, usage)
         raise
+    result = {"task": task["id"], "job": job["id"], "submission": version, **usage}
+    profile = browser_checks.planned(queue.db, version)
+    if profile:
+        try:
+            result["verification"] = browser_checks.run_check(queue.company, task["id"], version, profile)
+        except (OSError, RuntimeError, ValueError, TimeoutError) as exc:
+            raise RuntimeError(f"Submission {version} saved. Retry workspace check for task {task['id']} "
+                               f"with profile {profile}: {exc}") from exc
+    return result
 
 
 def workspace_artifact(company, task_id, submission):
@@ -192,6 +201,7 @@ def main():
     enqueue.add_argument("--task", required=True)
     enqueue.add_argument("--root", required=True, type=Path)
     enqueue.add_argument("--file", action="append", required=True)
+    enqueue.add_argument("--check", choices=browser_checks.PROFILES)
     runner = commands.add_parser("run-one")
     runner.add_argument("--actor", required=True, choices=ROLES)
     runner.add_argument("--allow-provider-calls", required=True, action="store_true")
@@ -206,10 +216,14 @@ def main():
     check.add_argument("--name", required=True)
     check.add_argument("--outcome", required=True, choices=("passed", "failed"))
     check.add_argument("--report", required=True, type=Path)
+    browser = commands.add_parser("check")
+    browser.add_argument("--task", required=True)
+    browser.add_argument("--submission", required=True)
+    browser.add_argument("--profile", required=True, choices=browser_checks.PROFILES)
     args = parser.parse_args()
     with closing(CompanyOS(args.db)) as company:
         if args.command == "enqueue":
-            result = {"job": JobQueue(company).enqueue(args.task, snapshot=snapshot(args.root, args.file))}
+            result = {"job": JobQueue(company).enqueue(args.task, snapshot=snapshot(args.root, args.file), check=args.check)}
         elif args.command == "run-one":
             gateway = configured_gateway("openrouter", response_format=workspace_schema())
             gateway.timeout = 60
@@ -218,11 +232,15 @@ def main():
             result = execute_workspace(JobQueue(company), gateway, args.actor, args.model)
         elif args.command == "export":
             result = {"directory": str(export(company, args.task, args.submission, args.directory))}
+        elif args.command == "check":
+            result = browser_checks.run_check(company, args.task, args.submission, args.profile)
         else:
             with args.report.open("rb") as stream:
                 report = stream.read(16001).decode("utf-8")
             result = record_check(company, args.task, args.submission, args.name, args.outcome, report)
     print(json.dumps(result, ensure_ascii=False))
+    if result and (result.get("verification") or result).get("outcome") == "failed":
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

@@ -159,7 +159,23 @@ python -m ai_office.workspace --db office.db run-one --actor engineer --allow-pr
 python -m ai_office.workspace --db office.db export --task TASK_ID --submission VERSION_ID --directory .
 ```
 
-Queue ownership and reviewer approval use the same task lifecycle as the text worker. To attach the output of a trusted external check to the current version, use workspace record-check with --task, --submission, --name, --outcome and --report. The check is attributed to the operator. The workspace worker parses supported file formats without running generated code. Browser tests and other test commands run separately in an environment selected by the operator.
+Queue ownership and reviewer approval use the same task lifecycle as the text worker. To attach the output of a trusted external check to the current version, use workspace record-check with --task, --submission, --name, --outcome and --report. The check is attributed to the operator. The workspace worker parses supported file formats without running generated code.
+
+### Browser verification for portal CSS
+
+Choose a profile when queuing the job. After the worker saves the submission, it launches Chromium, compares the original and submitted CSS against the portal markup, and attaches the measured result to that version. The workspace auditor receives the report on its next review. The independent verdict and owner approval are separate steps.
+
+```sh
+python -m ai_office.workspace --db office.db enqueue --task TASK_ID --root . --file ai_office/portal_assets/style.css --check portal-project-focus
+python -m ai_office.workspace --db office.db run-one --actor engineer --allow-provider-calls
+python -m ai_office.workspace --db office.db check --task TASK_ID --submission VERSION_ID --profile portal-project-focus
+```
+
+The last command runs just the browser step for a saved version, including recovery if the browser was unavailable. It can also check a compatible submission from an older database. Repeating a completed check returns its stored report. A measured failure yields exit status 1. A check selected at enqueue must pass before that version can be accepted.
+
+Both profiles render the bundled portal HTML with scripting disabled on an intercepted origin. The driver supplies the HTML and stylesheet in memory. At 1440px and 390px, `portal-responsive` checks horizontal overflow, selector visibility and keyboard reachability. `portal-project-focus` also compares unfocused styles and verifies the specified mint 3px focus outline and offset. These checks cover the static portal shell. Application data and JavaScript interactions need separate checks.
+
+The optional runner requires Node.js 20+ on PATH, the Playwright package resolvable from the driver and its matching Chromium installation. An existing trusted Playwright installation can be selected by setting `AI_OFFICE_PLAYWRIGHT` to its absolute module directory. Use `AI_OFFICE_BROWSER_CHANNEL=msedge` or `chrome` for an installed branded browser. Keep the Chromium sandbox enabled. Set `AI_OFFICE_TEST_BROWSER=1` to include the real mobile regression in the unittest suite. The browser step makes zero model calls.
 
 ### Independent workspace review
 

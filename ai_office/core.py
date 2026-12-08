@@ -7,6 +7,8 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from uuid import uuid4
 
+from .browser_checks import planned, recorded
+
 
 @dataclass(frozen=True)
 class Employee:
@@ -225,6 +227,9 @@ class CompanyOS:
                 raise ValueError("Verdict must identify the current submission")
             metadata["submission"] = submission
             if accepted:
+                profile = planned(self.db, submission)
+                if profile and (recorded(self.db, task_id, submission, profile) or {}).get("outcome") != "passed":
+                    raise ValueError("The planned browser check must pass before acceptance")
                 metadata["sha256"] = self._verified_artifact(task_id, submission)["digest"]
         state = "awaiting_owner" if accepted else "revision"
         self.db.execute("UPDATE tasks SET state=?, review=? WHERE id=?", (state, reason, task_id))
