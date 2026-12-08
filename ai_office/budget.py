@@ -111,7 +111,13 @@ class BudgetLedger:
                 SELECT a.*,c.state AS call_state FROM acquisition_calls c
                 JOIN acquisition_runs a ON a.id=c.run_id WHERE c.id=?
             """,(attempt,)).fetchone()
-            if acquisition:
+            consultation = self.db.execute("""
+                SELECT task_id,project_id,state,provider,model FROM communication_turns WHERE id=?
+            """,(attempt,)).fetchone()
+            if consultation:
+                if acquisition or job or hypothesis or tuple(consultation)!=(task,project,"running",provider,model):
+                    raise BudgetError("Active consultation claim required")
+            elif acquisition:
                 if job or hypothesis or (acquisition["source_task"],acquisition["project_id"],acquisition["state"],
                         acquisition["call_state"],acquisition["provider"],acquisition["model"]) != (
                             task,project,"running","running",provider,model):

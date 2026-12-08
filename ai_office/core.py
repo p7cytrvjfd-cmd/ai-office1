@@ -20,6 +20,7 @@ from .experiment_runner import initialize as initialize_acquisition
 from .model_router import initialize as initialize_routing
 from .learning import initialize as initialize_learning
 from .orchestrator import initialize as initialize_dispatch
+from .communication import initialize as initialize_communication
 
 
 @dataclass(frozen=True)
@@ -93,6 +94,7 @@ class CompanyOS:
         initialize_routing(self.db)
         initialize_learning(self.db)
         initialize_dispatch(self.db)
+        initialize_communication(self.db)
 
     @contextmanager
     def _transaction(self):

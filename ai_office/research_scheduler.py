@@ -56,6 +56,9 @@ def busy(db, *, ignore_hypothesis=None, ignore_acquisition=None):
             "SELECT 1 FROM acquisition_runs WHERE state='running' AND id IS NOT ? LIMIT 1",
             (ignore_acquisition,)).fetchone():
         return "acquisition_in_progress"
+    if _has_table(db,"communication_turns") and db.execute(
+            "SELECT 1 FROM communication_turns WHERE state='running' LIMIT 1").fetchone():
+        return "consultation_in_progress"
     return None
 
 

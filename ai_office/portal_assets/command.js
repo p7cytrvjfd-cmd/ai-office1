@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id);
 const token=location.hash.slice(1)||sessionStorage.getItem("office.session")||"";
 if(location.hash){sessionStorage.setItem("office.session",token);history.replaceState(null,"",location.pathname);}
-const titles={overview:"Command Center",knowledge:"Knowledge Graph",competency:"Competency",learning:"Evolution Lab",research:"Research Intelligence",models:"Model Routing"};
+const titles={overview:"Command Center",knowledge:"Knowledge Graph",competency:"Competency",learning:"Evolution Lab",research:"Research Intelligence",models:"Model Routing",communication:"Employee Communication"};
 let view="overview",snapshot=null,serial=0,focus="",query="";
 function el(tag,text,cls){const x=document.createElement(tag);if(text!==undefined)x.textContent=String(text);if(cls)x.className=cls;return x;}
 async function api(path,body){const opts={headers:{Authorization:"Bearer "+token},cache:"no-store"};if(body!==undefined){opts.method="POST";opts.headers["Content-Type"]="application/json";opts.body=JSON.stringify(body);}const res=await fetch(path,opts);if(!res.ok)throw Error("Операция отклонена: HTTP "+res.status+" — обновите данные.");return res.json();}
@@ -89,7 +89,26 @@ for(const n of shown){const p=coords.get(n.id),group=svg("g",{transform:"transla
 const n=map.get(focus);inspect.tabIndex=-1;inspect.append(el("h3",n.title),el("p",n.kind,"muted"),fields(n.data||{}),el("h3","Связи"));
 const links=g.edges.filter(e=>e.source===focus||e.target===focus);for(const e of links.slice(0,100)){const other=map.get(e.source===focus?e.target:e.source);if(!other)continue;const btn=el("button",e.relation+" → "+other.title);btn.onclick=()=>{focus=other.id;paint();inspect.focus();};inspect.append(btn,el("p",e.provenance.table+" / "+e.provenance.record,"mono"));}if(links.length>100)inspect.append(el("p","Показаны первые 100 связей","muted"));}
 input.oninput=()=>{query=input.value;focus="";paint();};reset.onclick=()=>{query="";focus="";input.value="";paint();};paint();}
-const views={overview,knowledge:graph,competency,learning,research,models};
+function communication(s){
+const data=s.communication,box=panel("Консультация сотрудника");
+box.append(el("p","Сообщение сохраняется в очереди. Ответ запускается отдельно через бюджетный CLI. Это консультация, не поручение и не аудиторский вердикт.","muted"));
+if(!data.tasks.length){box.append(el("p","Сначала создайте задачу проекта.","empty"));}else{
+const task=el("select"),employee=el("select"),message=el("textarea");
+task.setAttribute("aria-label","Задача");employee.setAttribute("aria-label","Сотрудник");message.setAttribute("aria-label","Сообщение сотруднику");message.rows=4;message.maxLength=2000;message.placeholder="Обсудите решение по выбранной задаче…";
+for(const t of data.tasks)task.add(new Option(t.goal,t.id));
+function roles(){employee.replaceChildren();const t=data.tasks.find(t=>t.id===task.value);for(const [name,scope] of Object.entries(data.roles))if(!scope||scope===t.assignee)employee.add(new Option(name,name));}
+task.onchange=roles;roles();box.append(el("label","Задача"),task,el("label","Сотрудник"),employee,el("label","Сообщение"),message);
+controlButton(box,"Отправить в очередь",async b=>{
+if(changing||!message.value.trim()||$("project").value!==s.project.id)return;
+changing=true;b.disabled=true;$("project").disabled=true;$("refresh").disabled=true;
+try{await api("/api/command/"+s.project.id+"/message",{task:task.value,employee:employee.value,message:message.value});await refresh();}
+catch(e){$("status").textContent=e.message;}
+finally{changing=false;b.disabled=false;$("project").disabled=false;$("refresh").disabled=false;}
+});}
+const history=panel("Последние 20 сообщений проекта");if(!data.turns.length)history.append(el("p","Пока нет консультаций","empty"));
+for(const t of data.turns){const row=el("article",undefined,"record");row.append(el("h3",t.employee+" · "+t.state),fields({"ID":t.id,"Задача":t.task_id,"Модель":t.model,"Время UTC":t.created_at}),el("p",t.message,"chat-text"));if(t.answer)row.append(el("p",t.answer,"chat-answer chat-text"));if(t.error)row.append(el("p",t.error,"muted"));history.append(row);}
+}
+const views={overview,knowledge:graph,competency,learning,research,models,communication};
 function render(){ $("heading").textContent=titles[view];$("sectionCode").textContent="ORDO / "+view.toUpperCase();$("content").replaceChildren();if(snapshot)views[view](snapshot);else $("content").append(el("p","Выберите проект для просмотра реальных данных.","empty"));}
 async function refresh(){const id=$("project").value,n=++serial;snapshot=null;focus="";query="";render();if(!id){$("status").textContent="Проект не выбран";return;}$("status").textContent="Загрузка снимка базы…";try{const s=await api("/api/command/"+encodeURIComponent(id));if(n!==serial)return;snapshot=s;$("status").textContent=s.project.name+" · Снимок получен "+new Date().toLocaleTimeString();render();}catch(e){if(n===serial){$("status").textContent=e.message;render();}}}
 $("tabs").addEventListener("click",e=>{const b=e.target.closest("button[data-view]");if(!b)return;view=b.dataset.view;for(const t of $("tabs").querySelectorAll("button"))t.removeAttribute("aria-current");b.setAttribute("aria-current","page");render();});

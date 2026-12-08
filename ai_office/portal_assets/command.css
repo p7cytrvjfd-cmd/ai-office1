@@ -4,3 +4,5 @@
 @media(prefers-reduced-motion:no-preference){button,.node rect{transition:background .15s,border-color .15s,stroke .15s}}
 
 .control-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px 16px;margin:12px 0}.control-form label{margin:0}.control-form input{display:block;width:100%;margin-top:5px}.control-button{margin:8px 8px 4px 0;border-color:#55595f}.decision-preview{margin:12px 0;padding:14px;border:1px solid var(--line);background:#0b0c0e;border-radius:6px}.decision-preview dd{white-space:pre-wrap}
+
+textarea{display:block;width:100%;font:inherit;color:inherit;background:#1a1c1f;border:1px solid var(--line);border-radius:5px;padding:10px;resize:vertical}.chat-text{white-space:pre-wrap;overflow-wrap:anywhere}.chat-answer{padding:12px;border-left:2px solid #777;background:#0b0c0e}

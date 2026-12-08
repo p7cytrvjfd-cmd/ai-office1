@@ -130,3 +130,6 @@ Added monochrome read-only owner dashboard connected to project database snapsho
 
 ## Interactive controls checkpoint
 Added scoped owner local budget/research/cycle controls, verified proposal/report previews, atomic optimistic revision fencing, same-origin session checks and explicit confirmations. Six tests authored. Previous CI 48175966474: 164 discovered, 161 passed, 3 skipped. No paid calls; CLI remains execution path. No chat/live push/model route editor yet.
+
+## Communication checkpoint
+Added task-scoped durable owner consultations, bounded role context, project budget integration, CLI preview/reply/recovery, Command Center message queue/history. Four fixture tests authored; CI separate. Media Intelligence architecture documented, no platform collectors yet. Prior CI 48176635869: 170 discovered, 167 passed, 3 skipped.
