@@ -16,6 +16,7 @@ from .library import catalog
 from .knowledge_graph import graph as knowledge_graph
 from .competency import CompetencyEngine
 from .learning import LearningRuntime
+from .orchestrator import Orchestrator
 
 ASSETS = Path(__file__).with_name("portal_assets")
 STATIC = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
@@ -86,6 +87,10 @@ class Handler(BaseHTTPRequestHandler):
                         return self.send(200, CompetencyEngine(company).profile("owner", match[1]))
                     if match := re.fullmatch("/api/learning/(" + ID + ")", self.path):
                         return self.send(200, LearningRuntime(company).overview("owner", match[1]))
+                    if match := re.fullmatch("/api/dispatch/(" + ID + ")", self.path):
+                        controller=Orchestrator(company)
+                        return self.send(200, {"plan":controller.plan("owner",match[1]),
+                                               "history":controller.history("owner",match[1])})
                     if match := re.fullmatch("/api/task/(" + ID + ")", self.path):
                         return self.send(200, task_graph(company, match[1]))
                     if match := re.fullmatch("/api/artifact/(" + ID + ")/(" + ID + ")", self.path):

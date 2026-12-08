@@ -1,0 +1,16 @@
+# Autonomous Orchestrator v0.1
+
+A finite owner-invoked dispatcher for existing authorized queues, not an autonomous CEO or daemon. Read-only planning and authenticated local GET /api/dispatch/PROJECT_ID show next action, blockers, pending reviews and latest 100 dispatch records. No model calls, rendering or research are performed by planning. Runtime advances at most 1–20 dispatch steps per invocation. One step is one specialist call, one render, one learning transition (which may itself acquire 6–12 model responses), or one research tick. This is a step cap, not a call count or hard monetary cap. Existing project and trial reservations govern costs.
+
+Priority: within the selected project scan up to 100 queued jobs in FIFO order for an admissible route, then existing queued render, then idle learning transitions and scheduler. Blocked jobs are reported, not auto-retried. More than 100 queued jobs without a ready route causes an explicit scan-limit block. No cross-project claim. Research additionally checks global production priority. Any running downstream claim or dispatch blocks new dispatch; unresolved selected-project billing blocks all dispatch actions. This conservative sequential policy can starve work until operator recovery, review or configuration. Existing operator APIs remain available independently and do not acquire the dispatcher lock; the dispatcher is not a global distributed lock. No automatic creation of jobs, CEO decisions, workspace editing, skill selection, review, promotion or approval. Rendering only uses previously approved/enqueued scenes. Render validation is repeated on claim.
+
+Run is offline by default: paid inference requires --allow-provider-calls, native rendering --allow-render, public GitHub search --allow-network. A missing permission stops the selected action rather than silently substituting another. Plans are logged with digests before execution, exact job/project identity enforced by underlying queues, and actual summaries persisted. Underlying gates recheck state and budget. Policy changes after admission are not cancellation. Stop on failure, blocked/deferred/idle downstream result or limit. Never automatically replay an interrupted step. Owner confirms stopped process before recovery; underlying claims and unresolved billing must be recovered separately. No new tool credentials or spending authorization are stored.
+
+```sh
+python -m ai_office.orchestrator --db office.db plan --project PROJECT_ID
+python -m ai_office.orchestrator --db office.db run --project PROJECT_ID --max-steps 5
+python -m ai_office.orchestrator --db office.db run --project PROJECT_ID --max-steps 5 --allow-provider-calls --allow-render
+python -m ai_office.orchestrator --db office.db history --project PROJECT_ID
+```
+
+Seven integration tests use fixture provider and render bytes, not real inference or media rendering. CI verification is separate. Next: integrate the real owner portal screens, explicit task creation/delegation workflows, opt-in deployed service and real controlled end-to-end model runs.

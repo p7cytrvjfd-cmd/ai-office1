@@ -121,3 +121,6 @@ Added scoped owner route allowlists and thresholds, reviewed budgeted artifact s
 
 ## Continuous Learning Runtime checkpoint
 Added durable failure-lead-to-promotion learning cycles for engineering scene skills, immutable enrollment, one-stage ticks, explicit paid and owner decisions, report registration, pause/resume, terminal/stale detection and authenticated portal overview. Six integration tests authored. Previous router CI 48172314023: 148 discovered, 145 passed, 3 skipped. No live provider calls or daemon. See docs/continuous-learning.md.
+
+## Autonomous Orchestrator checkpoint
+Added project-scoped read-only dispatch planning, bounded run, exact specialist/render claim, production priority, learning/scheduler integration, explicit side-effect flags, durable step history and recovery, authenticated portal endpoint. Seven tests authored. Prior learning CI 48173232001: 154 discovered, 151 passed, 3 skipped. No live provider or rendering calls in development. See docs/orchestrator.md.

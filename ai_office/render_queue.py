@@ -97,13 +97,18 @@ class RenderQueue:
         # Each enqueue is independently durable and idempotent.
         return [self.enqueue(actor,row["id"],row["evidence"]) for row in rows]
 
-    def claim(self, actor):
+    def claim(self, actor, *, job_id=None, project_id=None):
         if actor != "owner":
             raise PermissionError("Local operator required")
         with self.company._transaction():
             if self.db.execute("SELECT 1 FROM native_render_jobs WHERE state='running'").fetchone():
                 return None
-            for row in self.db.execute("SELECT * FROM native_render_jobs WHERE state='queued' ORDER BY seq").fetchall():
+            for row in self.db.execute("""
+                SELECT r.* FROM native_render_jobs r
+                WHERE r.state='queued' AND (? IS NULL OR r.id=?)
+                AND (? IS NULL OR EXISTS(SELECT 1 FROM project_tasks p
+                     WHERE p.task_id=r.task_id AND p.project_id=?)) ORDER BY r.seq
+            """,(job_id,job_id,project_id,project_id)).fetchall():
                 try:
                     scene, digest = self._scene(row["task_id"], row["submission"])
                     if digest != row["scene_digest"]:
@@ -247,8 +252,8 @@ class RenderQueue:
         return row
 
 
-def execute_one(queue, *, blender="blender", ffprobe="ffprobe"):
-    claimed = queue.claim("owner")
+def execute_one(queue, *, blender="blender", ffprobe="ffprobe", job_id=None, project_id=None):
+    claimed = queue.claim("owner",job_id=job_id,project_id=project_id)
     if claimed is None:
         return None
     job, token, scene = claimed
