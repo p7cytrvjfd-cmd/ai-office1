@@ -76,3 +76,6 @@ Added atomic, idempotent creation of up to 100 independent concept/script/storyb
 
 ## Native render pilot
 Added bounded JSON scene validation, fixed Blender 4.x script, explicit local CLI, example scene, and FFprobe output contract. Four isolated tests passed in the local development copy (including a real FFmpeg fixture); Python compilation passed. Blender unavailable; actual 3D render unverified. Entire repository regression suite not executed. No model calls, paid rendering, automatic batch stage, external artifact store or sandbox integration. See docs/native-render.md.
+
+## Supervised Render Manager checkpoint
+Added ai_office/render_queue.py, CLI and five regression tests. Owner-approved scene submissions are bound to durable jobs; claims fence stale workers, one render runs per database, video payloads have bounded storage and digest checks, and video review and owner approval are separate from scene approval. Tests are authored, not executed in this connector session. Container cannot resolve GitHub; Blender unavailable. No live provider calls or production render. Batch generation of structured scenes and portal integration remain pending. See docs/render-queue.md.
