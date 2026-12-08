@@ -114,3 +114,17 @@ python -m ai_office.reel --db office.db --task TASK_ID --source input.mp4 --outp
 ```
 
 The editor receives eight timestamped thumbnails and selects a bounded cut list or specifies missing footage. The renderer accepts only validated time ranges and verifies dimensions, duration and decoding. A separate model reviews the rendered sample, or the original sample if reshooting was recommended. SQLite stores a versioned report and the file hash. The visual finding is advisory and leaves the task awaiting the existing independent verdict. Only thumbnails and the task brief go to the provider. Successful outputs and reported costs are recorded. An interrupted run remains visible in the journal and requires operator inspection before any further calls.
+
+### Shot agent and footage intake
+
+Generate a call sheet for the current reshoot evidence. It is scoped to one Reel submission and appears in the task graph. A completed plan can be exported again without inference. Use --retry-failed for at most one confirmed failure, keeping both attempts within the same per-submission allowance. A request still in flight blocks a duplicate.
+
+```sh
+python -m ai_office.shoot --db office.db --task TASK_ID --submission VERSION_ID --output shot-plan.json --allow-provider-calls
+```
+
+When the crew provides a portrait take, register it against the exact same version. This records duration, orientation and SHA-256 without invoking a provider. The editor or auditor still checks whether the footage actually demonstrates the action.
+
+```sh
+python -m ai_office.shoot --db office.db --task TASK_ID --submission VERSION_ID --take take.mp4 --ffmpeg PATH_TO_FFMPEG
+```

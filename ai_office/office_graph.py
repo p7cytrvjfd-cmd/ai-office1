@@ -14,7 +14,9 @@ EVENTS = {"task.created": "Задача поставлена", "task.started": "
           "audit.requested": "Запрошена оценка", "audit.reported": "Оценка получена",
           "audit.failed": "Ошибка оценки", "reel.model_requested": "Запрос по монтажу Reels",
           "reel.model_replied": "Ответ модели Reels", "reel.run_failed": "Сбой монтажа",
-          "reel.visual_review_recorded": "Визуальное заключение по Reels"}
+          "reel.visual_review_recorded": "Визуальное заключение по Reels",
+          "reel.shoot_requested": "Запрос плана досъёмки", "reel.shoot_failed": "Сбой планирования съёмки",
+          "reel.shoot_planned": "План досъёмки готов", "reel.take_registered": "Дубль зарегистрирован"}
 
 
 class Graph:
