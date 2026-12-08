@@ -82,3 +82,6 @@ Added ai_office/render_queue.py, CLI and five regression tests. Owner-approved s
 
 ## Batch-to-render bridge
 Added optional scene tasks per existing preproduction item, strict JSON generation/validation in specialist worker, and owner-authorized enqueue of approved batch scenes into the render queue. Three regression tests authored for the extension, fixture-model structured handoff and invalid output rejection. Not executed in connector session; no live LLM or Blender run. This is a one-shot primitive preview per item, not a full video production system. Existing three-stage batches remain unchanged until extended.
+
+## Budget Controller checkpoint
+Added persistent project budget policies, active-job-bound reservations, cost settlement, uncertain-charge blocking, owner reconciliation, status CLI and eight regression tests. Specialist worker CLI now uses the ledger by default and denies provider calls without a configured project budget. No live provider calls. Full suite and new regressions not executed in this connector session (container cannot resolve GitHub). Other paid entry points are not yet covered; no hard provider-account spending guarantee. See docs/budget.md.

@@ -8,6 +8,7 @@ from .gateway import GatewayError, Request, configured_gateway
 from .jobs import JobQueue
 from .batch import is_scene_task
 from .native_render import validate
+from .budget import BudgetLedger
 
 SCENE_SYSTEM = (
     "You are a technical scene compiler. Return ONLY a JSON object with keys seconds and objects. "
@@ -28,7 +29,7 @@ ROLES = {
 }
 
 
-def execute_one(queue, gateway, actor, model):
+def execute_one(queue, gateway, actor, model, *, budget=None):
     if actor not in ROLES or not isinstance(model, str) or not model.strip() or len(model) > 200:
         raise ValueError("Select a registered specialist and explicit model")
     claimed = queue.claim(actor, gateway.provider_name, model)
@@ -63,7 +64,8 @@ def execute_one(queue, gateway, actor, model):
         request = Request(model, system, json.dumps({"goal": task["goal"], "project": project, "review": task["review"],
                                       "previous_draft_excerpt": previous,
                                       "approved_upstream": upstream}, ensure_ascii=False), 1536)
-        reply = gateway.complete(request)
+        reply = (budget.complete(gateway, request, task=task["id"], attempt=job["id"])
+                 if budget is not None else gateway.complete(request))
         usage.update(model=reply.model, input_tokens=reply.input_tokens,
                      output_tokens=reply.output_tokens, cost_usd=reply.cost_usd)
         output = reply.text.encode("utf-8")
@@ -75,7 +77,7 @@ def execute_one(queue, gateway, actor, model):
             usage["artifact_type"] = "native_scene_json"
         version = queue.complete(job["id"], output, usage)
         return {"job": job["id"], "task": task["id"], "submission": version, **usage}
-    except (GatewayError, ValueError) as exc:
+    except Exception as exc:
         queue.fail(job["id"], type(exc).__name__, usage)
         raise
 
@@ -95,7 +97,8 @@ def main():
     with closing(CompanyOS(args.db)) as company:
         queue = JobQueue(company)
         if args.command == "run-one":
-            result = execute_one(queue, configured_gateway(args.provider), args.actor, args.model)
+            result = execute_one(queue, configured_gateway(args.provider), args.actor, args.model,
+                                 budget=BudgetLedger(company))
         elif args.command == "enqueue":
             result = {"job": queue.enqueue(args.task)}
         else:

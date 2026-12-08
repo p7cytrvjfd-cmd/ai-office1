@@ -1,0 +1,231 @@
+"""Durable project spending reservations for supervised specialist calls."""
+import argparse
+from contextlib import closing
+from decimal import Decimal, InvalidOperation, ROUND_CEILING
+import json
+
+from .core import CompanyOS
+from .gateway import GatewayError
+
+MAX_MICROS = 1_000_000_000_000
+
+
+class BudgetError(GatewayError):
+    pass
+
+
+def micros(value):
+    """Convert a reported USD charge conservatively to integer microdollars."""
+    if type(value) not in (int, float, str, Decimal):
+        raise ValueError("Explicit USD amount required")
+    try:
+        amount = Decimal(str(value))
+        if not amount.is_finite() or not 0 <= amount <= Decimal(MAX_MICROS) / 1_000_000:
+            raise ValueError("USD amount outside supported range")
+        return int((amount * 1_000_000).to_integral_value(rounding=ROUND_CEILING))
+    except (InvalidOperation, OverflowError) as exc:
+        raise ValueError("Invalid USD amount") from exc
+
+
+def bounded_int(value, *, positive=False):
+    if type(value) is not int or not int(positive) <= value <= MAX_MICROS:
+        raise ValueError("Invalid microdollar amount")
+    return value
+
+
+class BudgetLedger:
+    """Trusted internal ledger. Estimates are not provider-enforced price ceilings."""
+
+    def __init__(self, company):
+        self.company, self.db = company, company.db
+        self.db.executescript("""
+            CREATE TABLE IF NOT EXISTS project_budgets(
+                project_id TEXT PRIMARY KEY REFERENCES projects(id),
+                limit_micros INTEGER NOT NULL CHECK(limit_micros >= 0),
+                reserve_micros INTEGER NOT NULL CHECK(reserve_micros > 0));
+            CREATE TABLE IF NOT EXISTS inference_reservations(
+                attempt_id TEXT PRIMARY KEY,
+                project_id TEXT NOT NULL REFERENCES project_budgets(project_id),
+                task_id TEXT NOT NULL REFERENCES tasks(id),
+                provider TEXT NOT NULL, model TEXT NOT NULL,
+                reserved_micros INTEGER NOT NULL,
+                state TEXT NOT NULL CHECK(state IN ('reserved','uncertain','settled')),
+                charged_micros INTEGER,
+                reconciliation TEXT);
+            CREATE INDEX IF NOT EXISTS inference_by_project
+                ON inference_reservations(project_id,state);
+            CREATE TABLE IF NOT EXISTS budget_events(
+                seq INTEGER PRIMARY KEY AUTOINCREMENT,
+                project_id TEXT NOT NULL REFERENCES projects(id),
+                kind TEXT NOT NULL, payload TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+        """)
+
+    def _event(self, project, kind, payload):
+        self.db.execute("INSERT INTO budget_events(project_id,kind,payload) VALUES(?,?,?)",
+                        (project,kind,json.dumps(payload,allow_nan=False)))
+
+    def _totals(self, project):
+        row = self.db.execute("""
+            SELECT coalesce(sum(CASE WHEN state='settled' THEN charged_micros ELSE 0 END),0) AS spent,
+                   coalesce(sum(CASE WHEN state!='settled' THEN reserved_micros ELSE 0 END),0) AS held,
+                   count(CASE WHEN state!='settled' THEN 1 END) AS unresolved
+            FROM inference_reservations WHERE project_id=?
+        """,(project,)).fetchone()
+        return dict(row)
+
+    def configure(self, actor, project, limit, reserve):
+        if actor != "owner":
+            raise PermissionError("Owner required")
+        bounded_int(limit)
+        bounded_int(reserve,positive=True)
+        if reserve > limit:
+            raise ValueError("Per-call reservation exceeds project limit")
+        with self.company._transaction():
+            if not self.db.execute("SELECT 1 FROM projects WHERE id=?",(project,)).fetchone():
+                raise KeyError(project)
+            totals = self._totals(project)
+            if limit < totals["spent"] + totals["held"]:
+                raise BudgetError("Cannot reduce limit below recorded commitments")
+            self.db.execute("""
+                INSERT INTO project_budgets VALUES(?,?,?)
+                ON CONFLICT(project_id) DO UPDATE SET
+                limit_micros=excluded.limit_micros,reserve_micros=excluded.reserve_micros
+            """,(project,limit,reserve))
+            self._event(project,"budget.configured",{"limit_micros":limit,"reserve_micros":reserve})
+
+    def reserve(self, task, attempt, provider, model):
+        with self.company._transaction():
+            project = self.company.task_project(task)
+            if not project:
+                raise BudgetError("Paid specialist jobs require a project")
+            project = project["id"]
+            # Bind to the currently running specialist claim, not an agent-supplied project.
+            job = self.db.execute("""
+                SELECT task_id,status FROM work_jobs WHERE id=?
+            """,(attempt,)).fetchone()
+            if not job or job["task_id"] != task or job["status"] != "running":
+                raise BudgetError("Active specialist claim required")
+            policy = self.db.execute("SELECT * FROM project_budgets WHERE project_id=?",(project,)).fetchone()
+            if not policy:
+                raise BudgetError("Owner has not configured a project budget")
+            if self.db.execute("SELECT 1 FROM inference_reservations WHERE attempt_id=?",(attempt,)).fetchone():
+                raise BudgetError("Inference attempt has already been reserved")
+            totals = self._totals(project)
+            if totals["unresolved"]:
+                raise BudgetError("Unresolved provider call; reconcile before continuing")
+            amount = policy["reserve_micros"]
+            if totals["spent"] + amount > policy["limit_micros"]:
+                raise BudgetError("Project budget exhausted")
+            self.db.execute("""
+                INSERT INTO inference_reservations(
+                    attempt_id,project_id,task_id,provider,model,reserved_micros,state)
+                VALUES(?,?,?,?,?,?,'reserved')
+            """,(attempt,project,task,provider,model,amount))
+            self._event(project,"inference.reserved",{"attempt":attempt,"micros":amount,"provider":provider,"model":model})
+            return amount
+
+    def _active(self, attempt):
+        row = self.db.execute("SELECT * FROM inference_reservations WHERE attempt_id=?",(attempt,)).fetchone()
+        if not row or row["state"] != "reserved":
+            raise BudgetError("Reservation is no longer active")
+        return row
+
+    def uncertain(self, attempt, reason):
+        with self.company._transaction():
+            row = self._active(attempt)
+            self.db.execute("UPDATE inference_reservations SET state='uncertain' WHERE attempt_id=?",(attempt,))
+            self._event(row["project_id"],"inference.uncertain",{"attempt":attempt,"reason":reason})
+
+    def _settle(self, row, charged, note=None):
+        self.db.execute("""
+            UPDATE inference_reservations SET state='settled',charged_micros=?,reconciliation=?
+            WHERE attempt_id=?
+        """,(charged,note,row["attempt_id"]))
+        self._event(row["project_id"],"inference.settled",{
+            "attempt":row["attempt_id"],"charged_micros":charged,
+            "reservation_exceeded":charged > row["reserved_micros"],
+            "manual":note is not None,
+        })
+
+    def settle(self, attempt, charged):
+        bounded_int(charged)
+        with self.company._transaction():
+            self._settle(self._active(attempt),charged)
+
+    def reconcile(self, actor, attempt, charged, note, *, request_stopped):
+        if actor != "owner":
+            raise PermissionError("Owner required")
+        if request_stopped is not True or not isinstance(note,str) or not 1 <= len(note.strip()) <= 1000:
+            raise ValueError("Confirm request has stopped and record provider billing evidence")
+        bounded_int(charged)
+        with self.company._transaction():
+            row = self.db.execute("SELECT * FROM inference_reservations WHERE attempt_id=?",(attempt,)).fetchone()
+            if not row or row["state"] not in ("reserved","uncertain"):
+                raise BudgetError("No unresolved reservation")
+            self._settle(row,charged,note.strip())
+
+    def status(self, actor, project):
+        if actor not in ("owner","auditor"):
+            raise PermissionError("Owner or auditor required")
+        with self.company._transaction():
+            policy = self.db.execute("SELECT * FROM project_budgets WHERE project_id=?",(project,)).fetchone()
+            if not policy:
+                raise KeyError(project)
+            totals = self._totals(project)
+            return {**dict(policy),**totals,
+                    "available_micros":policy["limit_micros"]-totals["spent"]-totals["held"],
+                    "blocked":bool(totals["unresolved"] or totals["spent"]+policy["reserve_micros"]>policy["limit_micros"]),
+                    "attempts":[dict(r) for r in self.db.execute(
+                        "SELECT * FROM inference_reservations WHERE project_id=? ORDER BY rowid",(project,))]}
+
+    def complete(self, gateway, request, *, task, attempt):
+        # No implicit paid retries. Validation precedes reservation.
+        request.validate()
+        if gateway.retries != 0:
+            raise BudgetError("Budgeted calls do not permit automatic retries")
+        self.reserve(task,attempt,gateway.provider_name,request.model)
+        try:
+            reply = gateway.complete(request)
+        except Exception as exc:
+            self.uncertain(attempt,type(exc).__name__)
+            raise
+        try:
+            charged = micros(reply.cost_usd)
+        except ValueError:
+            self.uncertain(attempt,"MissingOrInvalidCost")
+        else:
+            self.settle(attempt,charged)
+        return reply
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--db",required=True)
+    sub = parser.add_subparsers(dest="command",required=True)
+    config = sub.add_parser("configure")
+    config.add_argument("--project",required=True)
+    config.add_argument("--limit-usd",required=True)
+    config.add_argument("--reserve-usd",required=True)
+    status = sub.add_parser("status")
+    status.add_argument("--project",required=True)
+    reconcile = sub.add_parser("reconcile")
+    reconcile.add_argument("--attempt",required=True)
+    reconcile.add_argument("--charged-usd",required=True)
+    reconcile.add_argument("--note",required=True)
+    reconcile.add_argument("--request-stopped",action="store_true",required=True)
+    args = parser.parse_args()
+    with closing(CompanyOS(args.db)) as company:
+        ledger = BudgetLedger(company)
+        if args.command == "configure":
+            ledger.configure("owner",args.project,micros(args.limit_usd),micros(args.reserve_usd))
+        elif args.command == "reconcile":
+            ledger.reconcile("owner",args.attempt,micros(args.charged_usd),args.note,
+                             request_stopped=args.request_stopped)
+            print(json.dumps({"reconciled":args.attempt}))
+            return
+        print(json.dumps(ledger.status("owner",args.project),indent=2))
+
+
+if __name__ == "__main__":
+    main()
