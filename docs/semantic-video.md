@@ -1,0 +1,12 @@
+# Semantic Video Intelligence v0.1
+
+Owner-authorized single model interpretation of up to eight ordered JPEG frames from a previously measured local MP4/MOV. File is snapshotted again; SHA-256 and duration must match the existing measurement. Approximate requested seek positions emphasize the opening plus whole clip. No transcript, audio, full motion recognition, facial identity, or validated OCR. Frame observations and opening/structure hypotheses are separately structured, with bounded text and references to supplied frame indexes. Schema validity does not establish accuracy or originality. All model output is unreviewed. No claim of virality or causal insight.
+
+Requires a same-project design task for billing, active social source and intact measurement, separate explicit external media disclosure permission reference (operator attestation, not automatic rights verification), explicit provider opt-in and configured budget. One paid call, zero automatic retries, durable running attempt and shared ledger reservation. Unknown charges block further project inference. Local frame samples are not stored in DB; request metadata and SHA-256 hashes are, plus structured model report. External provider retention is separate: verify terms before sending. Source revocation/removal cascades to semantic data; independent ledger remains. An already sent request cannot be undone; revocation prevents storing its result. No automatic execution or publication. Recovery confirms stopped process. Explicit removal/re-measurement can allow another attempt; not automatic retry. No raw image endpoint.
+
+```sh
+python -m ai_office.semantic_video --db office.db run --project PROJECT --task DESIGN_TASK --source SOURCE --item ITEM --file local.mp4 --provider openrouter --model MODEL --authorization-note "External processing permission reference" --allow-provider-calls --allow-media-disclosure
+python -m ai_office.semantic_video --db office.db status --project PROJECT
+```
+
+Command Center Video Understanding shows frame-linked descriptions, visible text, hypotheses and limitations. No new live provider calls in development. Six fixture tests authored. Previous CI media dependency installation stalled; restore bounded offline CI without installing packages, explicitly skip real-media tests when tools are absent. Real frame sampling must be verified separately with local FFmpeg. Next: transcription with separate consent and billing, then reviewed abstraction of creative patterns and own-content experiments.

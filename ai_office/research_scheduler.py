@@ -59,6 +59,9 @@ def busy(db, *, ignore_hypothesis=None, ignore_acquisition=None):
     if _has_table(db,"communication_turns") and db.execute(
             "SELECT 1 FROM communication_turns WHERE state='running' LIMIT 1").fetchone():
         return "consultation_in_progress"
+    if _has_table(db,"semantic_video_runs") and db.execute(
+            "SELECT 1 FROM semantic_video_runs WHERE state='running' LIMIT 1").fetchone():
+        return "semantic_video_in_progress"
     return None
 
 

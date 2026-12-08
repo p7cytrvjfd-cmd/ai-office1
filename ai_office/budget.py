@@ -114,7 +114,15 @@ class BudgetLedger:
             consultation = self.db.execute("""
                 SELECT task_id,project_id,state,provider,model FROM communication_turns WHERE id=?
             """,(attempt,)).fetchone()
-            if consultation:
+            semantic = self.db.execute("SELECT * FROM semantic_video_runs WHERE id=?",(attempt,)).fetchone()
+            if semantic:
+                if consultation or acquisition or job or hypothesis or (
+                    semantic["task_id"],semantic["project_id"],semantic["state"],semantic["provider"],semantic["model"]
+                )!=(task,project,"running",provider,model):
+                    raise BudgetError("Active semantic video claim required")
+                from .semantic_video import SemanticVideo
+                SemanticVideo(self.company)._check_run(semantic)
+            elif consultation:
                 if acquisition or job or hypothesis or tuple(consultation)!=(task,project,"running",provider,model):
                     raise BudgetError("Active consultation claim required")
             elif acquisition:

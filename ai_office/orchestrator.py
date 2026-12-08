@@ -53,7 +53,8 @@ class Orchestrator:
             """,(project,))]
         # Do not start another dispatch while an interrupted downstream process is still claimed.
         for table,field in (("work_jobs","status"),("native_render_jobs","state"),
-                            ("hypothesis_runs","state"),("acquisition_runs","state"),("research_ticks","state")):
+                            ("hypothesis_runs","state"),("acquisition_runs","state"),("research_ticks","state"),
+                            ("communication_turns","state"),("semantic_video_runs","state")):
             if _has_table(db,table) and db.execute(
                     f"SELECT 1 FROM {table} WHERE {field}='running' LIMIT 1").fetchone():
                 return blocked("active_"+table)

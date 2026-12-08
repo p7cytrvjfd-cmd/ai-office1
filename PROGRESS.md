@@ -139,3 +139,6 @@ Added authorized export source registry, immutable observation/batch digests, at
 
 ## Video Understanding checkpoint
 Added bounded local MP4 signal measurement, visual candidate transition/brightness timeline, audio RMS, separate media authorization, source/item-bound evidence and expiry cascade, Command Center section 09. Six tests authored including real FFmpeg synthetic video, CI media dependency step. Prior CI 48178841198: 180 discovered, 177 passed, 3 skipped. No paid calls or semantic model analysis. See docs/video-understanding.md.
+
+## Semantic Video checkpoint
+Added same-media verified frame sampling, explicit external disclosure and provider gates, budgeted single semantic call with durable evidence, schema-checked frame-linked descriptions/hypotheses, lifecycle cascade and portal display. Six tests authored; no paid calls. Prior build 010 media installation was still running at checkpoint; CI returns to offline dependency check rather than installing unbounded packages. See docs/semantic-video.md.

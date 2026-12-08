@@ -127,7 +127,7 @@ for(const r of source.ranking){details.append(el("h3",r.item_key),fields({"По�
 }}
 function video(s){
 const summary=panel("Video Understanding / Local measurements");
-summary.append(el("p","Сигнальный анализ разрешённых локальных роликов. Переходы — кандидаты, не подтверждённые сцены. Смысл, речь и музыкальные биты пока не распознаны.","muted"));
+summary.append(el("p","Сигнальный анализ разрешённых локальных роликов. Переходы — кандидаты, не подтверждённые сцены. Смысловые предположения по кадрам доступны после отдельного запуска. Речь и музыкальные биты не распознаны.","muted"));
 if(!s.video.measurements.length)summary.append(el("p","Нет измерений. Добавьте публикацию в реестр и запустите video_understanding через CLI.","empty"));
 for(const item of s.video.measurements){
 const box=panel(item.source_name+" / "+item.item_key),r=item.report;
@@ -143,6 +143,9 @@ if(r.audio_windows.length)svg("polyline",{points:r.audio_windows.map(p=>x(p.ms)+
 svg("text",{x:24,y:178,fill:"#a1a5ab","font-size":10},root).textContent="0s";svg("text",{x:616,y:178,fill:"#a1a5ab","font-size":10,"text-anchor":"end"},root).textContent=(m.duration_ms/1000)+"s";
 box.append(wrap);
 const details=el("details");details.append(el("summary","Доказательства и временные отметки"),fields({"SHA-256 видео":item.media_sha256,"SHA-256 отчёта":item.report_sha256,"Кандидаты переходов, мс":r.transition_candidates_ms,"Метод":r.protocol}));box.append(details);
+const semantic=s.semantic_video.runs.find(x=>x.source_id===item.source_id&&x.item_key===item.item_key);
+if(semantic){box.append(el("h3","Semantic Video / "+semantic.state),el("p","Непроверенная интерпретация отдельных кадров, не распознавание всего видео.","muted"));
+if(semantic.report){const q=semantic.report;table(box,["Запрошенная отметка","Описание","Видимый текст"],q.observations.map(o=>[(semantic.requested_sample_ms[o.frame]/1000).toFixed(2)+"s",o.description,o.visible_text]));box.append(fields({"Гипотеза о начале":q.opening_hypothesis.explanation,"Кадры начала":q.opening_hypothesis.frames,"Гипотеза о структуре":q.structure_hypothesis.explanation,"Кадры структуры":q.structure_hypothesis.frames,"Ограничения":q.limitations,"Модель":semantic.usage?.model,"SHA-256 отчёта":semantic.report_sha256}));}}
 }}
 const views={overview,knowledge:graph,competency,learning,research,models,communication,social,video};
 function render(){ $("heading").textContent=titles[view];$("sectionCode").textContent="ORDO / "+view.toUpperCase();$("content").replaceChildren();if(snapshot)views[view](snapshot);else $("content").append(el("p","Выберите проект для просмотра реальных данных.","empty"));}
