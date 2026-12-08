@@ -34,3 +34,6 @@ Pass --previous RECORD_ID when proposing a revision. Approval atomically retires
 
 ## Versioned skill pilot
 See [skill-evolution.md](skill-evolution.md) for frozen paired trial plans, approved report ingestion, gated promotion, rollback and active practice retrieval. Benchmark execution and automatic candidate generation remain pending.
+
+## Provenance graph pilot
+See [knowledge-graph.md](knowledge-graph.md) for project-scoped recorded links and neighborhood queries. It is not a semantic knowledge graph or a replacement for memory retrieval.

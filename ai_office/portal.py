@@ -13,6 +13,7 @@ from .core import CompanyOS
 from .jobs import JobQueue
 from .office_graph import overview, task_graph
 from .library import catalog
+from .knowledge_graph import graph as knowledge_graph
 
 ASSETS = Path(__file__).with_name("portal_assets")
 STATIC = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
@@ -77,6 +78,8 @@ class Handler(BaseHTTPRequestHandler):
                         return self.send(200, overview(company))
                     if self.path == "/api/library":
                         return self.send(200, catalog())
+                    if match := re.fullmatch("/api/knowledge/(" + ID + ")", self.path):
+                        return self.send(200, knowledge_graph(company, "owner", match[1]))
                     if match := re.fullmatch("/api/task/(" + ID + ")", self.path):
                         return self.send(200, task_graph(company, match[1]))
                     if match := re.fullmatch("/api/artifact/(" + ID + ")/(" + ID + ")", self.path):

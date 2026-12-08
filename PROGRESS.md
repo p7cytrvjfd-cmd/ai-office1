@@ -100,3 +100,6 @@ Added scene-contract offline paired evaluator, atomic experiment submission, sto
 
 ## Research Intelligence checkpoint
 Added public fixed-host GitHub discovery/pinning client, immutable project-scoped snapshots, auditor screening and atomic research hypothesis-to-skill-candidate linkage. Three example snapshots obtained from actual GitHub connector metadata/commit reads (Inspect AI, Graphiti, GEPA); no external code installed. Five regression tests authored, not executed. Local clone still DNS-blocked; runtime network client not exercised live. No autonomous research, paper scout, automated license/security assessment or paid calls. See docs/research-engine.md.
+
+## Knowledge Graph checkpoint
+Added read-only typed project graph with source-backed relationships, evidence integrity indicators, bounded neighborhood queries, CLI and authenticated local owner portal JSON endpoint. Four regression tests authored, not executed. No new graph database, model calls, inferred links or visualization screen. Full repository tests remain pending. See docs/knowledge-graph.md.
