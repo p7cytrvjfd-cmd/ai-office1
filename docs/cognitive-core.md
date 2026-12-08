@@ -31,3 +31,6 @@ Pass --previous RECORD_ID when proposing a revision. Approval atomically retires
 - Knowledge graph: provenance-bearing typed relationships; distinguish hypotheses, observations, verified findings and preferences.
 - Research scouts: bounded discovery, source/licence checks, no autonomous installs.
 - Evaluation: paired tasks with/without memory, compare pass rate, critical failures, cost and intervention count. No claim of intelligence growth before measured evidence.
+
+## Versioned skill pilot
+See [skill-evolution.md](skill-evolution.md) for frozen paired trial plans, approved report ingestion, gated promotion, rollback and active practice retrieval. Benchmark execution and automatic candidate generation remain pending.

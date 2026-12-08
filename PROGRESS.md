@@ -91,3 +91,6 @@ Added opt-in project delegation, fixed CEO/COO/Head/Lead profiles for developmen
 
 ## Cognitive Core / persistent memory checkpoint
 Added evidence-linked observations on managed task rejection and owner approval, idempotent historical collection, project-and-specialist-scoped memory candidates, explicit owner promotion and retirement, version replacement, bounded lexical retrieval and frozen specialist-job context. Seven regression tests authored. No automatic lesson generation, cross-project sharing, benchmark-backed improvement or model training. Tests not executed in this connector session; no paid calls. See docs/cognitive-core.md.
+
+## Skill Registry / supervised evolution checkpoint
+Added project-and-specialist-scoped skill baselines, evidence-linked challengers, immutable paired holdout plans, report validation and eligibility policy, owner promotion, rollback with generation fencing, active skill retrieval and per-job snapshots. Six regression tests authored. No actual external benchmark measurements, paid calls or model training. GitHub is reachable via connector, but local git ls-remote fails DNS; new tests and full suite not run. See docs/skill-evolution.md.
