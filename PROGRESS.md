@@ -136,3 +136,6 @@ Added task-scoped durable owner consultations, bounded role context, project bud
 
 ## Social Intelligence checkpoint
 Added authorized export source registry, immutable observation/batch digests, atomic deduplicated import, source-local view growth, explicit unranked states, expiry/revoke/purge and Command Center media telemetry. Six tests authored. Prior communication CI 48177575543: 174 discovered, 171 passed, 3 skipped. No external social access, actual content analysis or paid calls. See docs/social-intelligence.md.
+
+## Video Understanding checkpoint
+Added bounded local MP4 signal measurement, visual candidate transition/brightness timeline, audio RMS, separate media authorization, source/item-bound evidence and expiry cascade, Command Center section 09. Six tests authored including real FFmpeg synthetic video, CI media dependency step. Prior CI 48178841198: 180 discovered, 177 passed, 3 skipped. No paid calls or semantic model analysis. See docs/video-understanding.md.

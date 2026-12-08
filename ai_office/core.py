@@ -22,6 +22,7 @@ from .learning import initialize as initialize_learning
 from .orchestrator import initialize as initialize_dispatch
 from .communication import initialize as initialize_communication
 from .social_intelligence import initialize as initialize_social
+from .video_understanding import initialize as initialize_video
 
 
 @dataclass(frozen=True)
@@ -97,6 +98,7 @@ class CompanyOS:
         initialize_dispatch(self.db)
         initialize_communication(self.db)
         initialize_social(self.db)
+        initialize_video(self.db)
 
     @contextmanager
     def _transaction(self):

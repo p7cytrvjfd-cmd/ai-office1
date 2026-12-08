@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id);
 const token=location.hash.slice(1)||sessionStorage.getItem("office.session")||"";
 if(location.hash){sessionStorage.setItem("office.session",token);history.replaceState(null,"",location.pathname);}
-const titles={overview:"Command Center",knowledge:"Knowledge Graph",competency:"Competency",learning:"Evolution Lab",research:"Research Intelligence",models:"Model Routing",communication:"Employee Communication",social:"Media Intelligence"};
+const titles={overview:"Command Center",knowledge:"Knowledge Graph",competency:"Competency",learning:"Evolution Lab",research:"Research Intelligence",models:"Model Routing",communication:"Employee Communication",social:"Media Intelligence",video:"Video Understanding"};
 let view="overview",snapshot=null,serial=0,focus="",query="";
 function el(tag,text,cls){const x=document.createElement(tag);if(text!==undefined)x.textContent=String(text);if(cls)x.className=cls;return x;}
 async function api(path,body){const opts={headers:{Authorization:"Bearer "+token},cache:"no-store"};if(body!==undefined){opts.method="POST";opts.headers["Content-Type"]="application/json";opts.body=JSON.stringify(body);}const res=await fetch(path,opts);if(!res.ok)throw Error("Операция отклонена: HTTP "+res.status+" — обновите данные.");return res.json();}
@@ -125,7 +125,26 @@ table(box,["Публикация","Просмотры","Причина"],source.
 const details=el("details");details.append(el("summary","Происхождение измерений"));
 for(const r of source.ranking){details.append(el("h3",r.item_key),fields({"Последний замер UTC":new Date(r.observed*1000).toISOString(),"SHA-256 наблюдений":r.evidence}));}box.append(details);
 }}
-const views={overview,knowledge:graph,competency,learning,research,models,communication,social};
+function video(s){
+const summary=panel("Video Understanding / Local measurements");
+summary.append(el("p","Сигнальный анализ разрешённых локальных роликов. Переходы — кандидаты, не подтверждённые сцены. Смысл, речь и музыкальные биты пока не распознаны.","muted"));
+if(!s.video.measurements.length)summary.append(el("p","Нет измерений. Добавьте публикацию в реестр и запустите video_understanding через CLI.","empty"));
+for(const item of s.video.measurements){
+const box=panel(item.source_name+" / "+item.item_key),r=item.report;
+if(!r){box.append(el("p","Нарушена целостность отчёта","empty"));continue;}
+const m=r.metadata;box.append(fields({"Длительность, с":m.duration_ms/1000,"Размер":m.width+" × "+m.height,"Кодек":m.codec,"Аудио":m.audio_present,"Кандидаты переходов":r.transition_candidates_ms.length,"Переходов / мин":r.transitions_per_minute,"Переходы в первые 3 секунды":r.opening.transition_candidates}));
+const wrap=el("div",undefined,"graph-scroll"),root=svg("svg",{viewBox:"0 0 640 184",width:"100%",height:184,role:"img","aria-label":"Временная карта: яркость, визуальные переходы и громкость"},wrap);
+const x=ms=>24+592*Math.min(1,ms/m.duration_ms);
+for(const [label,y] of [["LUMA",18],["TRANSITIONS",76],["AUDIO RMS",118]])svg("text",{x:24,y,fill:"#a1a5ab","font-size":10},root).textContent=label;
+for(const [y,cls] of [[58,"luma"],[98,"cuts"],[160,"audio"]])svg("line",{x1:24,y1:y,x2:616,y2:y,stroke:"#34373b"},root);
+if(r.visual_samples.length)svg("polyline",{points:r.visual_samples.map(p=>x(p.ms)+","+(58-32*p.mean_luma)).join(" "),fill:"none",stroke:"#c9cdd2","stroke-width":1.5},root);
+for(const ms of r.transition_candidates_ms)svg("line",{x1:x(ms),y1:80,x2:x(ms),y2:98,stroke:"#d8b36a","stroke-width":2},root);
+if(r.audio_windows.length)svg("polyline",{points:r.audio_windows.map(p=>x(p.ms)+","+(160-32*Math.max(0,Math.min(1,((p.rms_dbfs??-60)+60)/60)))).join(" "),fill:"none",stroke:"#7fd6a3","stroke-width":1.5},root);
+svg("text",{x:24,y:178,fill:"#a1a5ab","font-size":10},root).textContent="0s";svg("text",{x:616,y:178,fill:"#a1a5ab","font-size":10,"text-anchor":"end"},root).textContent=(m.duration_ms/1000)+"s";
+box.append(wrap);
+const details=el("details");details.append(el("summary","Доказательства и временные отметки"),fields({"SHA-256 видео":item.media_sha256,"SHA-256 отчёта":item.report_sha256,"Кандидаты переходов, мс":r.transition_candidates_ms,"Метод":r.protocol}));box.append(details);
+}}
+const views={overview,knowledge:graph,competency,learning,research,models,communication,social,video};
 function render(){ $("heading").textContent=titles[view];$("sectionCode").textContent="ORDO / "+view.toUpperCase();$("content").replaceChildren();if(snapshot)views[view](snapshot);else $("content").append(el("p","Выберите проект для просмотра реальных данных.","empty"));}
 async function refresh(){const id=$("project").value,n=++serial;snapshot=null;focus="";query="";render();if(!id){$("status").textContent="Проект не выбран";return;}$("status").textContent="Загрузка снимка базы…";try{const s=await api("/api/command/"+encodeURIComponent(id));if(n!==serial)return;snapshot=s;$("status").textContent=s.project.name+" · Снимок получен "+new Date().toLocaleTimeString();render();}catch(e){if(n===serial){$("status").textContent=e.message;render();}}}
 $("tabs").addEventListener("click",e=>{const b=e.target.closest("button[data-view]");if(!b)return;view=b.dataset.view;for(const t of $("tabs").querySelectorAll("button"))t.removeAttribute("aria-current");b.setAttribute("aria-current","page");render();});
