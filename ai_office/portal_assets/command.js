@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id);
 const token=location.hash.slice(1)||sessionStorage.getItem("office.session")||"";
 if(location.hash){sessionStorage.setItem("office.session",token);history.replaceState(null,"",location.pathname);}
-const titles={overview:"Command Center",knowledge:"Knowledge Graph",competency:"Competency",learning:"Evolution Lab",research:"Research Intelligence",models:"Model Routing",communication:"Employee Communication",social:"Media Intelligence",video:"Video Understanding",audio:"Audio & Speech",patterns:"Viral Pattern Engine",creative:"Creative Intelligence"};
+const titles={overview:"Command Center",knowledge:"Knowledge Graph",competency:"Competency",learning:"Evolution Lab",research:"Research Intelligence",models:"Model Routing",communication:"Employee Communication",social:"Media Intelligence",video:"Video Understanding",audio:"Audio & Speech",patterns:"Viral Pattern Engine",creative:"Creative Intelligence",performance:"Performance Intelligence"};
 let view="overview",snapshot=null,serial=0,focus="",query="";
 function el(tag,text,cls){const x=document.createElement(tag);if(text!==undefined)x.textContent=String(text);if(cls)x.className=cls;return x;}
 async function api(path,body){const opts={headers:{Authorization:"Bearer "+token},cache:"no-store"};if(body!==undefined){opts.method="POST";opts.headers["Content-Type"]="application/json";opts.body=JSON.stringify(body);}const res=await fetch(path,opts);if(!res.ok)throw Error("Операция отклонена: HTTP "+res.status+" — обновите данные.");return res.json();}
@@ -199,7 +199,18 @@ box.append(el("h3","Бренд-бриф"),fields(p.brand),el("h3","Гипоте�
 if(c.stages.length)table(box,["Этап","Исполнитель","Статус","Task ID"],c.stages.map(t=>[t.stage,t.assignee,t.state,t.task_id]));
 else box.append(el("p","Ожидает подтверждения владельца. Задачи ещё не созданы.","muted"));
 }}
-const views={overview,knowledge:graph,competency,learning,research,models,communication,social,video,audio,patterns,creative};
+function performance(s){
+const d=s.performance,summary=panel("Performance / Own-content pilot");
+summary.append(el("p","Одна пара публикаций, точные замеры в возрасте 1 и 25 часов. Наблюдение, не доказательство эффективности. Утверждённые наблюдения не внедряются как навыки автоматически.","muted"));
+if(!d.pilots.length)summary.append(el("p","Нет зарегистрированных пилотов. Создание и привязка через CLI performance.","empty"));
+for(const p of d.pilots){const box=panel(p.campaign);
+box.append(fields({"Статус":p.state,"SHA-256 плана":p.plan_sha256}));if(!p.plan)continue;
+box.append(fields({"Признак":p.plan.feature,"Условия":p.plan.conditions,"Метрика":p.plan.measurement.metric,"Привязки":p.bindings}));
+if(p.outcome){const o=p.outcome;table(box,["Вариант","Просмотры 1ч","Просмотры 25ч","Прирост"],Object.entries(o.arms).map(([k,a])=>[k,a.start_views,a.end_views,a.delta]));
+box.append(fields({"Разница B − A":o.difference_B_minus_A,"Наблюдаемое направление":o.observed_direction,"Отклонения":o.deviations,"SHA-256 результата":p.outcome_sha256,"Внедрение навыка":o.promotion_eligible}));
+if(p.review)box.append(fields(p.review));}
+}}
+const views={overview,knowledge:graph,competency,learning,research,models,communication,social,video,audio,patterns,creative,performance};
 function render(){ $("heading").textContent=titles[view];$("sectionCode").textContent="ORDO / "+view.toUpperCase();$("content").replaceChildren();if(snapshot)views[view](snapshot);else $("content").append(el("p","Выберите проект для просмотра реальных данных.","empty"));}
 async function refresh(){const id=$("project").value,n=++serial;snapshot=null;focus="";query="";render();if(!id){$("status").textContent="Проект не выбран";return;}$("status").textContent="Загрузка снимка базы…";try{const s=await api("/api/command/"+encodeURIComponent(id));if(n!==serial)return;snapshot=s;$("status").textContent=s.project.name+" · Снимок получен "+new Date().toLocaleTimeString();render();}catch(e){if(n===serial){$("status").textContent=e.message;render();}}}
 $("tabs").addEventListener("click",e=>{const b=e.target.closest("button[data-view]");if(!b)return;view=b.dataset.view;for(const t of $("tabs").querySelectorAll("button"))t.removeAttribute("aria-current");b.setAttribute("aria-current","page");render();});

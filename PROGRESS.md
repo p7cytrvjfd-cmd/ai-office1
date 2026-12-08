@@ -151,3 +151,6 @@ Added source-local full measured cohort comparisons, age/interval bands, duplica
 
 ## Creative Intelligence checkpoint
 Added explicit brand brief, frozen aggregate research plan with cohort hash, exact owner approval and revalidation, atomic five-task original paired preproduction DAG, lifecycle purge and Command Center 12. Six fixture tests authored. Prior CI 48183638851: 204 discovered, 199 passed, 5 skipped. No paid calls, actual creative outputs, render, publication or performance evaluation yet. See docs/creative-intelligence.md.
+
+## Performance Intelligence checkpoint
+Added preregistered owned-media paired pilot, exact approved artifact and media binding, measured arm validation, fixed-age view outcomes, separate auditor review, source lifecycle and Command Center 13. Five integration tests authored including full fixture dispatch-to-reviewed-outcome flow. Prior CI 48184407786: 210 discovered, 205 passed, 5 skipped. No live inference, final video production or publication. See docs/performance.md.

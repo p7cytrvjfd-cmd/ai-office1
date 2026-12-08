@@ -148,6 +148,7 @@ class SocialIntelligence:
         with self.company._transaction():
             self._source(source)
             self.db.execute("UPDATE social_sources SET state='revoked' WHERE id=?",(source,))
+            self.db.execute("DELETE FROM performance_pilots WHERE source_id=?",(source,))
             self.db.execute("DELETE FROM creative_campaigns WHERE source_id=?",(source,))
             self.db.execute("DELETE FROM social_items WHERE source_id=?",(source,))
             self._event(source,"social.revoked",{"observations_deleted":True})
@@ -160,6 +161,7 @@ class SocialIntelligence:
             sources=self.db.execute("SELECT id FROM social_sources WHERE project_id=? AND state='active' AND expires<=?",
                                     (project,int(time.time()))).fetchall()
             for s in sources:
+                self.db.execute("DELETE FROM performance_pilots WHERE source_id=?",(s["id"],))
                 self.db.execute("DELETE FROM creative_campaigns WHERE source_id=?",(s["id"],))
                 self.db.execute("DELETE FROM social_items WHERE source_id=?",(s["id"],))
                 self.db.execute("UPDATE social_sources SET state='revoked' WHERE id=?",(s["id"],))

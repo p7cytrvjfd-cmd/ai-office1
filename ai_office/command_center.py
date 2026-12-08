@@ -16,6 +16,7 @@ from .semantic_video import SemanticVideo
 from .audio_intelligence import AudioIntelligence
 from .viral_patterns import ViralPatterns
 from .creative_intelligence import CreativeIntelligence
+from .performance import PerformanceIntelligence
 
 LIMIT=100
 
@@ -81,5 +82,6 @@ def snapshot(company,actor,project):
                 "audio_intelligence":AudioIntelligence(company).overview(actor,project),
                 "viral_patterns":ViralPatterns(company).overview(actor,project),
                 "creative_intelligence":CreativeIntelligence(company).overview(actor,project),
+                "performance":PerformanceIntelligence(company).overview(actor,project),
                 "controls":controls(company,project,learning["cycles"]) if actor=="owner" else None,
                 "list_limit":LIMIT,"origin":"local_database_snapshot"}
