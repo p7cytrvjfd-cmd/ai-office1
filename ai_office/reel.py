@@ -6,7 +6,9 @@ from hashlib import file_digest
 import json
 from pathlib import Path
 import re
+import shutil
 import subprocess
+from tempfile import TemporaryDirectory
 from uuid import uuid4
 
 from .core import CompanyOS
@@ -81,7 +83,32 @@ def render(exe, source, output, cuts):
     return duration
 
 
-def run(company, task_id, exe, source, folder, budget):
+def registered_take(company, task, submission, source_hash):
+    if task["state"] != "revision" or task["evidence"] != submission:
+        raise ValueError("The independent reviewer must return the selected submission for revision")
+    db = company.db
+    exists = db.execute("SELECT 1 FROM sqlite_master WHERE name='reel_shoot_plans'").fetchone()
+    record = db.execute("""SELECT result FROM reel_shoot_plans
+        WHERE task_id=? AND submission=? AND status='complete'""", (task["id"], submission)).fetchone() if exists else None
+    if not record:
+        raise ValueError("The selected submission requires a completed shot plan")
+    take = next((e["payload"] for e in company.events(task["id"])
+                 if e["kind"] == "reel.take_registered" and e["payload"]["submission"] == submission
+                 and e["payload"]["sha256"] == source_hash), None)
+    if take is None:
+        raise ValueError("Video bytes do not match a take registered for this submission")
+    return {"take": take, "shot_plan": json.loads(record["result"])["plan"]}
+
+
+def run(company, task_id, exe, source, folder, budget, *, revision_of=None):
+    # Snapshot local input so validation, model samples and the renderer all read the same bytes.
+    with TemporaryDirectory(prefix="reel-", dir=folder) as scratch:
+        snapshot = Path(scratch) / "take.mp4"
+        shutil.copyfile(source, snapshot)
+        return edit_snapshot(company, task_id, exe, snapshot, folder, budget, revision_of)
+
+
+def edit_snapshot(company, task_id, exe, source, folder, budget, revision_of):
     task = company.task(task_id)
     if task["assignee"] != "designer" or task["state"] not in {"queued", "revision"}:
         raise ValueError("Select a queued or returned design task")
@@ -91,12 +118,21 @@ def run(company, task_id, exe, source, folder, budget):
     if not 2.5 <= seconds <= 60:
         raise ValueError("Use one video between 2.5 and 60 seconds")
     source_hash = digest(source)
+    if task["state"] == "revision" and revision_of is None and any(
+        e["kind"] == "reel.shoot_planned" and e["payload"]["submission"] == task["evidence"]
+        for e in company.events(task_id)
+    ):
+        raise ValueError("Select a registered take with --revision-of")
+    handoff = registered_take(company, task, revision_of, source_hash) if revision_of is not None else None
     times, frames = sample(exe, source, seconds)
     client = configured_gateway("openrouter")
     client.provider.options = {"provider": {"allow_fallbacks": False, "require_parameters": True,
                                            "max_price": {"prompt": 2, "completion": 8}}}
-    company.start("designer", task_id)
+    company.start("designer", task_id, revision_of=revision_of)
     attempt = uuid4().hex
+    if handoff:
+        company._event(task_id, "designer", "reel.take_used", {
+            "run": attempt, "submission": revision_of, "sha256": source_hash})
     calls = []
 
     def ask(actor, model, instructions, text, images):
@@ -113,7 +149,10 @@ def run(company, task_id, exe, source, folder, budget):
             "input_tokens": reply.input_tokens, "output_tokens": reply.output_tokens})
         return reply.text
 
-    text = json.dumps({"goal": task["goal"], "source_duration_s": seconds, "frame_times_s": times}, ensure_ascii=False)
+    brief = {"goal": task["goal"], "source_duration_s": seconds, "frame_times_s": times}
+    if handoff:
+        brief["shot_plan"] = handoff["shot_plan"]
+    text = json.dumps(brief, ensure_ascii=False)
     try:
         raw = ask("designer", "openai/gpt-4.1-mini",
                   "You edit a vertical Reel. The numbered-order stills are samples from the same footage, not a "
@@ -125,7 +164,7 @@ def run(company, task_id, exe, source, folder, budget):
                   text, frames)
         plan = parse_plan(raw, seconds)
         proof = None
-        audit_text = text
+        audit_text = json.dumps({"goal": task["goal"], "source_frame_times_s": times}, ensure_ascii=False)
         audit_frames = frames
         if plan["verdict"] == "edit":
             output = folder / (attempt + ".mp4")
@@ -136,12 +175,15 @@ def run(company, task_id, exe, source, folder, budget):
                      "width": 1080, "height": 1920, "decoded": True}
         finding = ask("auditor", "openai/gpt-4.1",
                       "Independently inspect the time-stamped frames. Identify what concrete action is actually "
-                      "visible and cite its timestamp. Flag essential missing evidence and recommend whether "
-                      "to reshoot. Treat the frames as finite samples. Answer briefly in Russian.",
+                      "visible and cite its timestamp. If the action is not demonstrable in the frames, ask for "
+                      "a concrete correction. Treat the frames as finite samples. Answer briefly in Russian.",
                       audit_text, audit_frames)
         report = {"run": attempt, "source_sha256": source_hash, "editor": "openai/gpt-4.1-mini",
                   "reviewer": "openai/gpt-4.1", "verdict_source": "advisory visual review",
                   "plan": plan, "video": proof, "audit": finding, "reported_cost_usd": calls}
+        if handoff:
+            report["revision_of"] = revision_of
+            report["registered_take"] = handoff["take"]
         version = company.submit_artifact("designer", task_id, json.dumps(report, ensure_ascii=False).encode())
         company._event(task_id, "auditor", "reel.visual_review_recorded", {
             "submission": version, "finding": finding, "input": "rendered frames" if proof else "source frames"})
@@ -156,11 +198,13 @@ def main():
     for name in ("db", "task", "source", "output", "ffmpeg", "budget-usd"):
         parser.add_argument("--" + name, required=True)
     parser.add_argument("--allow-provider-calls", action="store_true", required=True)
+    parser.add_argument("--revision-of", help="prior reshoot submission for the registered source")
     args = parser.parse_args()
     target = Path(args.output).resolve()
     target.mkdir(parents=True, exist_ok=True)
     with closing(CompanyOS(args.db)) as company:
-        report = run(company, args.task, args.ffmpeg, Path(args.source).resolve(), target, Decimal(args.budget_usd))
+        report = run(company, args.task, args.ffmpeg, Path(args.source).resolve(), target, Decimal(args.budget_usd),
+                     revision_of=args.revision_of)
         (target / (report["run"] + ".json")).write_text(json.dumps(report, ensure_ascii=False, indent=2),
                                                       encoding="utf-8")
         print(json.dumps(report, ensure_ascii=False, indent=2))

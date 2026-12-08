@@ -128,3 +128,9 @@ When the crew provides a portrait take, register it against the exact same versi
 ```sh
 python -m ai_office.shoot --db office.db --task TASK_ID --submission VERSION_ID --take take.mp4 --ffmpeg PATH_TO_FFMPEG
 ```
+
+After the auditor returns the original submission for revision, register the filmed take and pass the prior submission ID to the editor. Repeat the source path used for intake. The editor copies the file to a temporary workspace and checks its digest against the registered take before requesting inference. The new submission links back to the original version and the review still needs an independent verdict.
+
+```sh
+python -m ai_office.reel --db office.db --task TASK_ID --revision-of VERSION_ID --source take.mp4 --output reel-output --ffmpeg PATH_TO_FFMPEG --budget-usd 0.20 --allow-provider-calls
+```

@@ -105,15 +105,17 @@ class CompanyOS:
             })
         return task_id
 
-    def start(self, actor: str, task_id: str):
+    def start(self, actor: str, task_id: str, *, revision_of: str | None = None):
         with self._transaction():
             task = self.task(task_id)
             if actor != task["assignee"]:
                 raise PermissionError("Only assignee may start")
             if task["state"] not in ("queued", "revision"):
                 raise ValueError("Task is not ready")
+            if revision_of is not None and (task["state"] != "revision" or task["evidence"] != revision_of):
+                raise ValueError("The selected submission must be the current revision")
             self.db.execute("UPDATE tasks SET state='running' WHERE id=?", (task_id,))
-            self._event(task_id, actor, "task.started", {})
+            self._event(task_id, actor, "task.started", {"revision_of": revision_of} if revision_of else {})
 
     def submit(self, actor: str, task_id: str, evidence: str):
         if not evidence.strip():
