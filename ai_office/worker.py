@@ -31,10 +31,10 @@ ROLES = {
 }
 
 
-def execute_one(queue, gateway, actor, model, *, budget=None):
+def execute_one(queue, gateway, actor, model, *, budget=None, job_id=None, route_guard=None, expected_model=None):
     if actor not in ROLES or not isinstance(model, str) or not model.strip() or len(model) > 200:
         raise ValueError("Select a registered specialist and explicit model")
-    claimed = queue.claim(actor, gateway.provider_name, model)
+    claimed = queue.claim(actor, gateway.provider_name, model, job_id=job_id, route_guard=route_guard)
     if claimed is None:
         return None
     job, task, project = claimed
@@ -83,6 +83,8 @@ def execute_one(queue, gateway, actor, model, *, budget=None):
                  if budget is not None else gateway.complete(request))
         usage.update(model=reply.model, input_tokens=reply.input_tokens,
                      output_tokens=reply.output_tokens, cost_usd=reply.cost_usd)
+        if expected_model is not None and reply.model != expected_model:
+            raise ValueError("Resolved model differs from authorized route")
         output = reply.text.encode("utf-8")
         if not reply.text.strip() or len(output) > 24000 or b"\x00" in output:
             raise ValueError("Worker must return a nonempty text artifact within 24 KB")

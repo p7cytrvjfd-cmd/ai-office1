@@ -115,3 +115,6 @@ Added bounded model-assisted practice proposals from scoped failure leads, previ
 
 ## Paired experiment acquisition checkpoint
 Added owner-authorized scene response acquisition, durable per-call evidence and shared project/trial reservation checks, stopped-run fencing, no replay, automatic report submission and acquisition verification at promotion. Six fixture integration tests authored. Prior GitHub Actions run 48170650371: 136 discovered, 133 passed, 3 skipped. No paid inference in this iteration. See docs/experiment-runner.md.
+
+## Model Router checkpoint
+Added scoped owner route allowlists and thresholds, reviewed budgeted artifact statistics, deterministic quality/cost ranking, explicit unproven bootstrap, exact-job claim guard with frozen decision, resolved-model check and CLI. Six integration tests authored. Previous acquisition CI 48171449913: 142 discovered, 139 passed, 3 skipped. No live model calls in this iteration; observational scores are not model benchmarks. See docs/model-router.md.

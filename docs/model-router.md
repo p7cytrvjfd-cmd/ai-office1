@@ -1,0 +1,16 @@
+# Model Intelligence Router v0.1
+
+Owner-configured routing for exact queued specialist job IDs. Separate policy for each project, specialist and workload (engineer markdown, designer markdown, engineer native scene). Workspace, CEO, hypothesis and acquisition routes remain explicit. Supported provider adapters: OpenAI and OpenRouter (other models through the latter only when explicitly configured). No Ollama or native Gemini adapter yet. Owner sets allowed requested and expected resolved model IDs, minimum reviewed sample (3–50), minimum accepted-rate basis points and optionally one bootstrap route per scope. Disabled or unconfigured routes cannot be selected. Bootstrap is explicitly unproven and is not allowed once sufficient evidence shows below-target performance.
+
+Evidence: up to 50 latest distinct reviewed tasks per route within a bounded recent scan, from actual submitted specialist jobs, intact observed artifacts and settled project billing. Requested model is taken from reservation and resolved model from submission usage; both must match the configured route. Acceptance is the recorded owner approval; rejection is an auditor verdict. No workspace data, other projects or roles are pooled. One latest valid observation per task per route. Qualified routes are sorted by acceptance fraction then mean recorded cost (exact rational comparison), then stable identifiers. Unknown is not zero. This is observational and selection-biased, not a controlled model benchmark: failed transport/invalid-output jobs, pending reviews and unbudgeted jobs are excluded; costs cover only the reviewed submitted attempts. No latency, task complexity adjustment, confidence bound or general model ranking. Fixture data does not establish real provider performance. Owner must review this limitation before using in production.
+
+Plan is read-only, checks current job state/dependencies, policy and current project reservation capacity. Run requires explicit provider permission, exact job ID, rechecks the entire decision in the claim transaction and logs it and its digest as work.routed. Only that job can be claimed; no accidental FIFO cross-project execution. Existing budgeted worker reserves again before paid inference and records actual/uncertain charges. No fallback retry. Unexpected resolved model is charged but not submitted. A change after claim does not cancel an already admitted job; provider-side hard price ceilings are not enforced. Legacy explicit worker route remains available to trusted operators, this is not a global mandatory routing policy.
+
+```sh
+python -m ai_office.model_router --db office.db configure --project PROJECT --specialist engineer --workload markdown --min-samples 5 --min-pass-bp 8000
+python -m ai_office.model_router --db office.db model --project PROJECT --specialist engineer --workload markdown --provider openrouter --model MODEL --resolved-model EXPECTED_ID --bootstrap
+python -m ai_office.model_router --db office.db plan --job JOB
+python -m ai_office.model_router --db office.db run --job JOB --allow-provider-calls
+```
+
+Six fixture integration tests authored; CI result is separate. No live API calls in development. Next: representative controlled route benchmarks, latency and total failure/cost metrics, explicit local model adapter, continuous learning controller and production orchestration.

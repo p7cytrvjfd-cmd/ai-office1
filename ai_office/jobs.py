@@ -54,11 +54,14 @@ class JobQueue:
                             **({"check": check} if check else {})})
         return job_id
 
-    def claim(self, actor, provider, model, *, workspace=False):
+    def claim(self, actor, provider, model, *, workspace=False, job_id=None, route_guard=None):
+        if route_guard is not None and job_id is None:
+            raise ValueError("Routing requires exact job identity")
         with self.company._transaction():
             waiting = self.db.execute("""SELECT * FROM work_jobs WHERE actor=? AND status='queued'
-                AND EXISTS(SELECT 1 FROM workspace_jobs WHERE job_id=work_jobs.id)=? ORDER BY seq""",
-                (actor, int(workspace))).fetchall()
+                AND EXISTS(SELECT 1 FROM workspace_jobs WHERE job_id=work_jobs.id)=?
+                AND (? IS NULL OR id=?) ORDER BY seq""",
+                (actor, int(workspace), job_id, job_id)).fetchall()
             for row in waiting:
                 job = dict(row)
                 task = self.company.task(job["task_id"])
@@ -67,6 +70,8 @@ class JobQueue:
                     continue
                 if not self.company.dependencies_ready(task["id"]):
                     continue
+                if route_guard is not None:
+                    self.company._event(task["id"], "owner", "work.routed", route_guard())
                 revision = task["evidence"] if task["state"] == "revision" else None
                 self.company._start(actor, task["id"], revision)
                 self.db.execute("UPDATE work_jobs SET status='running' WHERE id=?", (job["id"],))
