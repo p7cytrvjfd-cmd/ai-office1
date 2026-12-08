@@ -103,3 +103,6 @@ Added public fixed-host GitHub discovery/pinning client, immutable project-scope
 
 ## Knowledge Graph checkpoint
 Added read-only typed project graph with source-backed relationships, evidence integrity indicators, bounded neighborhood queries, CLI and authenticated local owner portal JSON endpoint. Four regression tests authored, not executed. No new graph database, model calls, inferred links or visualization screen. Full repository tests remain pending. See docs/knowledge-graph.md.
+
+## Research Scheduler checkpoint
+Added disabled-by-default per-project scheduling policies, conservative global production admission checks, daily UTC tick quotas and cooldowns, offline investigation/screening inbox, optional bounded public GitHub discovery, durable single running tick with manual recovery, and finite foreground loop. Seven regression tests authored, not executed. No installed daemon, scheduled service, live scheduler network calls, LLM calls or automatic promotion. See docs/research-scheduler.md.

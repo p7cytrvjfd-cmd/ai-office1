@@ -27,3 +27,6 @@ proposal = research.hypothesize("owner", source_id, skill_id, observation_event,
 ```
 
 Screening and hypothesis creation use the Python API for now. No automatic generation of hypotheses, paper search, source-code analysis, automatic compatibility testing or scheduled research. Role names are not running research employees. Five regression tests authored, execution pending because full repository cloning is DNS-blocked. Future: budgeted research task queue, pinned file-level evidence, paper identifiers, independent acquisition of experiment outputs and an explicit opt-in idle scheduler with stop controls. Keep external content untrusted.
+
+## Idle-time planning
+See [research-scheduler.md](research-scheduler.md) for opt-in bounded foreground research ticks, production priority, durable inbox and public search leads. No automatic hypothesis execution or service startup.

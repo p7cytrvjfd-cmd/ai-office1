@@ -13,6 +13,7 @@ from .memory import initialize as initialize_memory, capture as capture_memory
 from .skills import initialize as initialize_skills
 from .experiment import initialize as initialize_experiments
 from .research import initialize as initialize_research
+from .research_scheduler import initialize as initialize_research_scheduler
 
 
 @dataclass(frozen=True)
@@ -79,6 +80,7 @@ class CompanyOS:
         initialize_skills(self.db)
         initialize_experiments(self.db)
         initialize_research(self.db)
+        initialize_research_scheduler(self.db)
 
     @contextmanager
     def _transaction(self):
