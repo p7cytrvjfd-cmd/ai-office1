@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id);
 const token=location.hash.slice(1)||sessionStorage.getItem("office.session")||"";
 if(location.hash){sessionStorage.setItem("office.session",token);history.replaceState(null,"",location.pathname);}
-const titles={overview:"Command Center",knowledge:"Knowledge Graph",competency:"Competency",learning:"Evolution Lab",research:"Research Intelligence",models:"Model Routing",communication:"Employee Communication",social:"Media Intelligence",video:"Video Understanding",audio:"Audio & Speech"};
+const titles={overview:"Command Center",knowledge:"Knowledge Graph",competency:"Competency",learning:"Evolution Lab",research:"Research Intelligence",models:"Model Routing",communication:"Employee Communication",social:"Media Intelligence",video:"Video Understanding",audio:"Audio & Speech",patterns:"Viral Pattern Engine"};
 let view="overview",snapshot=null,serial=0,focus="",query="";
 function el(tag,text,cls){const x=document.createElement(tag);if(text!==undefined)x.textContent=String(text);if(cls)x.className=cls;return x;}
 async function api(path,body){const opts={headers:{Authorization:"Bearer "+token},cache:"no-store"};if(body!==undefined){opts.method="POST";opts.headers["Content-Type"]="application/json";opts.body=JSON.stringify(body);}const res=await fetch(path,opts);if(!res.ok)throw Error("Операция отклонена: HTTP "+res.status+" — обновите данные.");return res.json();}
@@ -171,7 +171,22 @@ if(!r){box.append(el("p","Нарушена целостность отчёта",
 const t=r.transcript;box.append(fields({"Язык":t.language,"Происхождение":t.origin,"Проверка":r.verification,"SHA-256 отчёта":item.report_sha256}));
 table(box,["Начало, с","Конец, с","Речь (импорт)"],t.segments.map(v=>[v.start_ms/1000,v.end_ms/1000,v.text]));
 }}
-const views={overview,knowledge:graph,competency,learning,research,models,communication,social,video,audio};
+function patterns(s){
+const d=s.viral_patterns,summary=panel("Observational research / Viral Pattern Engine");
+summary.append(el("p","Сравнение медиан скорости роста просмотров. Не доказательство причин успеха и не прогноз вирусности. Отдельные источники, возрастные группы и интервалы измерений.","muted"),fields({"Минимум в каждой группе":d.minimum_per_group,"Минимум известных значений":d.minimum_known_per_cohort,"Протокол":d.protocol}));
+if(!d.sources.length)summary.append(el("p","Нет активных источников.","empty"));
+for(const source of d.sources){
+const box=panel(source.platform.toUpperCase()+" / "+source.name);
+box.append(fields({"Ниша":source.niche,"Определение просмотров":source.view_definition,"Публикаций":source.items,"Замеры роста":source.growth_measured,"В выборке":source.included,"Исключения":source.exclusions}));
+for(const g of source.cohorts){
+const row=el("article",undefined,"record");row.append(el("h3","Возраст: "+g.age_band_seconds+" с / интервал: "+g.interval_band_seconds+" с"),fields({"Роликов":g.count,"SHA-256 выборки":g.evidence_sha256}));
+table(row,["Признак","С признаком / без","Неизвестно","Медиана с / без (просм./ч)","Разница"],g.comparisons.map(c=>[c.label,c.yes_count+" / "+c.no_count,c.unknown_count,c.state==="descriptive_comparison"?c.yes_median+" / "+c.no_median:"Недостаточно данных",c.difference]));
+for(const c of g.comparisons)if(c.hypothesis)row.append(el("p","Гипотеза к проверке: "+c.hypothesis.test+" Наблюдаемое направление: "+c.hypothesis.direction,"muted"));
+const detail=el("details");detail.append(el("summary","Состав выборки и источники доказательств"));
+table(detail,["Ролик","Рост / ч","Признаки","SHA-256 наблюдений и измерений"],g.rows.map(r=>[r.item_key,r.growth_per_hour,JSON.stringify(r.features),JSON.stringify(r.evidence)]));row.append(detail);box.append(row);}
+if(!source.cohorts.length)box.append(el("p","Недостаточно подходящих измерений.","empty"));
+}}
+const views={overview,knowledge:graph,competency,learning,research,models,communication,social,video,audio,patterns};
 function render(){ $("heading").textContent=titles[view];$("sectionCode").textContent="ORDO / "+view.toUpperCase();$("content").replaceChildren();if(snapshot)views[view](snapshot);else $("content").append(el("p","Выберите проект для просмотра реальных данных.","empty"));}
 async function refresh(){const id=$("project").value,n=++serial;snapshot=null;focus="";query="";render();if(!id){$("status").textContent="Проект не выбран";return;}$("status").textContent="Загрузка снимка базы…";try{const s=await api("/api/command/"+encodeURIComponent(id));if(n!==serial)return;snapshot=s;$("status").textContent=s.project.name+" · Снимок получен "+new Date().toLocaleTimeString();render();}catch(e){if(n===serial){$("status").textContent=e.message;render();}}}
 $("tabs").addEventListener("click",e=>{const b=e.target.closest("button[data-view]");if(!b)return;view=b.dataset.view;for(const t of $("tabs").querySelectorAll("button"))t.removeAttribute("aria-current");b.setAttribute("aria-current","page");render();});

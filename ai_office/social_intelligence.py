@@ -164,7 +164,7 @@ class SocialIntelligence:
                 self._event(s["id"],"social.expired_purged",{"observations_deleted":True})
             return len(sources)
 
-    def _measure(self,s,now):
+    def _measure(self,s,now,*,limit=20):
         """Only adjacent valid, sufficiently separated observations; do not bridge a reset."""
         grouped={}
         for row in self.db.execute("""
@@ -215,8 +215,8 @@ class SocialIntelligence:
         measured=[r for r in results if r["state"]=="measured"]
         measured.sort(key=lambda r:(-Fraction(r["delta_views"]*3600,r["interval_seconds"]),r["item_key"]))
         other=sorted((r for r in results if r["state"]!="measured"),key=lambda r:(-r["observed"],r["item_key"]))
-        return {"items":len(results),"measured":len(measured),"ranking":measured[:20],
-                "unranked":other[:20],"list_limit":20}
+        return {"items":len(results),"measured":len(measured),"ranking":measured[:limit],
+                "unranked":other[:limit],"list_limit":limit}
 
     def overview(self,actor,project):
         if actor not in ("owner","auditor"):

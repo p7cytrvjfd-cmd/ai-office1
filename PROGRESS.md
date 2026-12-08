@@ -145,3 +145,6 @@ Added same-media verified frame sampling, explicit external disclosure and provi
 
 ## Audio & Speech checkpoint
 Added 100 ms audio energy timeline, quiet runs and energy-rise candidates, matching media hash local decoding, timestamped transcript import with permission and unverified origin, lifecycle cascade and dashboard. Six tests authored (one optional real media test). Prior CI 48180834799: 192 discovered, 188 passed, 4 skipped. No speech-to-text model or paid calls. See docs/audio-intelligence.md.
+
+## Viral Pattern Engine checkpoint
+Added source-local full measured cohort comparisons, age/interval bands, duplicate and stale evidence exclusion, four fixed video/audio features, minimum known sample counts, median differences and unvalidated original-content test proposals. Command Center 11 exposes evidence rows and hashes. Six fixture tests authored. Prior CI 48182143755: 198 discovered, 193 passed, 5 skipped. No causal inference, real social data, paid calls or persisted frozen pattern studies yet. See docs/viral-patterns.md.
