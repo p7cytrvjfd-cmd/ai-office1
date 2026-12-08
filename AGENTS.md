@@ -17,3 +17,6 @@ Audit current CompanyOS state machine and tests. Establish actual baseline. Impl
 
 ## ORDO product direction
 For all UI, graph, motion and media work, also read docs/ORDO_CREATIVE_CONTEXT.md. Preserve approved design and melody. The original Creative Handoff archive is held separately by the owner; do not fabricate missing source assets. Use the supervised batch compiler as the preproduction starting point, then add bounded execution adapters and budgets before any automatic rendering or paid calls.
+
+## Cognitive development
+Read docs/cognitive-core.md before changing memory, skills or evolution. An observed approval or rejection is not proof of a general causal lesson. Do not promote generated hypotheses automatically. Preserve provenance, scope, frozen evaluations and independent gates; demonstrate improvement on held-out tasks before claiming self-development.

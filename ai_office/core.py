@@ -9,6 +9,7 @@ from uuid import uuid4
 
 from .browser_checks import planned, recorded
 from .management import initialize as initialize_management, authorize_assignment
+from .memory import initialize as initialize_memory, capture as capture_memory
 
 
 @dataclass(frozen=True)
@@ -71,6 +72,7 @@ class CompanyOS:
             );
         """)
         initialize_management(self.db)
+        initialize_memory(self.db)
 
     @contextmanager
     def _transaction(self):
@@ -298,6 +300,8 @@ class CompanyOS:
         state = "awaiting_owner" if accepted else "revision"
         self.db.execute("UPDATE tasks SET state=?, review=? WHERE id=?", (state, reason, task_id))
         self._event(task_id, actor, "task.reviewed", metadata)
+        if not accepted:
+            capture_memory(self,task_id)
 
     def approve(self, actor: str, task_id: str):
         if actor != "owner":
@@ -320,6 +324,7 @@ class CompanyOS:
                 metadata = {"submission": task["evidence"], "sha256": digest}
             self.db.execute("UPDATE tasks SET state='completed' WHERE id=?", (task_id,))
             self._event(task_id, actor, "task.approved", metadata)
+            capture_memory(self,task_id)
 
     def events(self, task_id: str) -> list[dict]:
         return [

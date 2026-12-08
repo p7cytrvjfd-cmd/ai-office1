@@ -88,3 +88,6 @@ Added persistent project budget policies, active-job-bound reservations, cost se
 
 ## Management Engine checkpoint
 Added opt-in project delegation, fixed CEO/COO/Head/Lead profiles for development and design, direct-report grants, ancestor task quotas and revocation, atomic managed assignment/enqueue, CLI status and management audit events. CompanyOS checks managed authority; existing legacy CEO rules remain outside managed projects. Overview exposes grant data and task graphs distinguish manager actors. Seven regression tests authored, not executed in connector session: local git ls-remote fails DNS resolution. No new runtime employees, manager inference, Media Production hierarchy, UI controls or paid calls. See docs/management.md.
+
+## Cognitive Core / persistent memory checkpoint
+Added evidence-linked observations on managed task rejection and owner approval, idempotent historical collection, project-and-specialist-scoped memory candidates, explicit owner promotion and retirement, version replacement, bounded lexical retrieval and frozen specialist-job context. Seven regression tests authored. No automatic lesson generation, cross-project sharing, benchmark-backed improvement or model training. Tests not executed in this connector session; no paid calls. See docs/cognitive-core.md.
