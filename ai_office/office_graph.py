@@ -20,7 +20,10 @@ EVENTS = {"task.created": "Задача поставлена", "task.started": "
           "reel.take_used": "Дубль передан в монтаж", "work.queued": "Задание в очереди",
           "work.claimed": "Исполнитель взял задание", "work.submitted": "Исполнитель сдал результат",
           "work.failed": "Выполнение прервано", "work.abandoned": "Владелец остановил выполнение",
-          "work.stale": "Задание устарело", "workspace.check_recorded": "Проверка файлов записана"}
+          "work.stale": "Задание устарело", "workspace.check_recorded": "Проверка файлов записана",
+          "workspace.review_requested": "Аудитор получил правку и отчёты",
+          "workspace.review_finished": "Аудитор оценил правку",
+          "workspace.review_failed": "Сбой проверки аудитором"}
 
 
 class Graph:
@@ -190,6 +193,7 @@ def task_graph(company, task_id):
             data["finding"] = json.loads(data["finding"]) if data["finding"] else None
             key = g.node("audit/" + row["submission"], "Оценка модели", "audit", 4, data)
             g.edge(artifacts[row["submission"]], key, "основание")
+    checks_by_version = {}
     previous = None
     for event in company.events(task_id):
         kind, payload = event["kind"], event["payload"]
@@ -200,6 +204,17 @@ def task_graph(company, task_id):
         artifact = artifacts.get(payload.get("submission") or payload.get("evidence"))
         if artifact:
             g.edge(key, artifact, "версия")
+        if kind == "workspace.check_recorded":
+            checks_by_version.setdefault(payload["submission"], []).append(key)
+        if kind == "workspace.review_requested":
+            for check in checks_by_version.get(payload["submission"], []):
+                g.edge(check, key, "отчёт для аудита")
+        if kind in {"workspace.review_requested", "workspace.review_finished", "workspace.review_failed"}:
+            audit = "workspace-audit/" + payload["packet_sha256"]
+            if kind == "workspace.review_requested":
+                g.node(audit, "Аудит правки", "audit", 4, payload)
+                g.edge(artifact, audit, "передано на аудит")
+            g.edge(key, audit, "проверка")
         if payload.get("job") in jobs:
             g.edge(key, jobs[payload["job"]], "выполнение")
         if kind.startswith("audit.") and "advisory_reviews" in tables and artifact:

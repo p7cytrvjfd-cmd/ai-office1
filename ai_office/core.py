@@ -208,24 +208,27 @@ class CompanyOS:
         return self._verified_artifact(task_id, submission)["content"]
 
     def review(self, actor: str, task_id: str, accepted: bool, reason: str, *, submission: str | None = None):
+        with self._transaction():
+            self._review(actor, task_id, accepted, reason, submission)
+
+    def _review(self, actor, task_id, accepted, reason, submission):
         if actor != "auditor":
             raise PermissionError("Independent auditor required")
         if type(accepted) is not bool or not reason.strip():
             raise ValueError("Explicit verdict and reason required")
-        with self._transaction():
-            task = self.task(task_id)
-            if task["state"] != "review":
-                raise ValueError("Task is not awaiting review")
-            metadata = {"accepted": accepted, "reason": reason}
-            if self._requires_artifact(task_id):
-                if task["evidence"] != submission or submission is None:
-                    raise ValueError("Verdict must identify the current submission")
-                metadata["submission"] = submission
-                if accepted:
-                    metadata["sha256"] = self._verified_artifact(task_id, submission)["digest"]
-            state = "awaiting_owner" if accepted else "revision"
-            self.db.execute("UPDATE tasks SET state=?, review=? WHERE id=?", (state, reason, task_id))
-            self._event(task_id, actor, "task.reviewed", metadata)
+        task = self.task(task_id)
+        if task["state"] != "review":
+            raise ValueError("Task is not awaiting review")
+        metadata = {"accepted": accepted, "reason": reason}
+        if self._requires_artifact(task_id):
+            if task["evidence"] != submission or submission is None:
+                raise ValueError("Verdict must identify the current submission")
+            metadata["submission"] = submission
+            if accepted:
+                metadata["sha256"] = self._verified_artifact(task_id, submission)["digest"]
+        state = "awaiting_owner" if accepted else "revision"
+        self.db.execute("UPDATE tasks SET state=?, review=? WHERE id=?", (state, reason, task_id))
+        self._event(task_id, actor, "task.reviewed", metadata)
 
     def approve(self, actor: str, task_id: str):
         if actor != "owner":

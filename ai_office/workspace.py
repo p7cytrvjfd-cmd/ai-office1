@@ -175,8 +175,9 @@ def record_check(company, task, submission, name, outcome, report):
         raise ValueError("Supply a named check, its outcome and a bounded text report")
     with company._transaction():
         workspace_artifact(company, task, submission)
-        if company.task(task)["evidence"] != submission:
-            raise ValueError("The check must identify the current submission")
+        current = company.task(task)
+        if current["evidence"] != submission or current["state"] != "review":
+            raise ValueError("The check must identify the submission currently under review")
         detail = {"submission": submission, "check": name, "outcome": outcome,
                   "report_sha256": content_hash(report), "report": report, "origin": "operator"}
         company._event(task, "owner", "workspace.check_recorded", detail)

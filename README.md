@@ -160,3 +160,14 @@ python -m ai_office.workspace --db office.db export --task TASK_ID --submission 
 ```
 
 Queue ownership and reviewer approval use the same task lifecycle as the text worker. To attach the output of a trusted external check to the current version, use workspace record-check with --task, --submission, --name, --outcome and --report. The check is attributed to the operator. The workspace worker parses supported file formats without running generated code. Browser tests and other test commands run separately in an environment selected by the operator.
+
+### Independent workspace review
+
+Inspect the exact evidence locally before authorizing a model call. The packet contains the task goal, project brief, file diffs and hashes, format checks and full operator verification reports attached to the current version.
+
+```text
+python -m ai_office.workspace_review --db office.db --task TASK_ID --submission VERSION_ID packet
+python -m ai_office.workspace_review --db office.db --task TASK_ID --submission VERSION_ID run --provider openrouter --model REVIEW_MODEL --allow-provider-calls
+```
+
+The second command sends that packet to the selected provider and delegates a version-specific verdict to the auditor. A grounded positive finding with a passing report sends the task to the owner. A valid rejection or a recorded failed check returns it for revision. A missing report or insufficient evidence blocks positive acceptance. If a check arrives or the version changes during inference, the finding stays in the journal as stale. The task graph links the check events to the audit request. Each evidence packet can be claimed once. A failed or interrupted request needs operator inspection. Oversize packets fail the gateway input limit before inference.
