@@ -38,3 +38,5 @@ Status terms: accepted direction, provisional, candidate. Record future decision
 - ADR-026 — provisional: use a declarative primitive scene schema with a fixed trusted Blender script and explicit local operator invocation. No arbitrary generated scripts. Probe output and record digests before integrating with production queues. A temporary workspace is not a security sandbox. Render limits and preview settings are provisional.
 
 - ADR-027 — provisional: use a separate supervised render queue tied to a completed managed scene submission, one active local worker per database, explicit retry/recovery, bounded SQLite binary storage and version-bound video review. Separate scene approval from video acceptance. Revisit object storage, authenticated reviewer identity and worker isolation before scaling.
+
+- ADR-028 — provisional: extend existing batches explicitly with a fourth, typed scene task. Use existing engineer queue and managed evidence; validate model JSON before submission. Explicit owner authorization queues only approved scene versions. Keep one-shot primitive previews separate from full multi-shot video production.

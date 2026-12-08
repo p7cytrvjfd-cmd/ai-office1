@@ -14,3 +14,12 @@ Use an existing owner-created project. The owner request creates three tasks per
 
 ## Native render pilot
 See [native-render.md](native-render.md) for the explicitly invoked local adapter. It is not yet a batch stage or integrated render worker.
+
+## Opt-in structured scene stage
+`python -m ai_office.batch --db office.db extend-scenes --batch BATCH_ID`
+
+Creates one additional engineer task per item, waiting for the approved storyboard. Repeat is idempotent. The existing text worker selects a strict native scene JSON contract for these tasks, validates model output, and submits canonical JSON as managed evidence. Invalid JSON or unsupported objects fail the job; the existing re-enqueue workflow permits an explicit retry. Model calls still require explicit CLI permission. The primitive preview represents one shot and does not promise full storyboard fidelity. Auditor and owner must accept the scene before any rendering is authorized.
+
+`python -m ai_office.render_queue --db office.db enqueue-batch --batch BATCH_ID`
+
+Queues currently approved scene versions only. Repeat after more scenes are approved. Each render enqueue is independently durable; a failure can leave earlier jobs queued. No provider or render is invoked by this command. Run native render workers explicitly. See [render-queue.md](render-queue.md). No automatic all-stage execution or budget guarantee yet.

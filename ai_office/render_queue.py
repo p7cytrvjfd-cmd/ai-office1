@@ -81,6 +81,22 @@ class RenderQueue:
             self.company._event(task_id, actor, "render.queued", {"job": job, "scene": submission})
             return job
 
+    def enqueue_batch(self, actor, batch_id):
+        """Explicitly authorize the currently approved scenes of a known batch."""
+        if actor != "owner":
+            raise PermissionError("Owner must authorize batch rendering")
+        if not self.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='production_batches'").fetchone():
+            raise KeyError(batch_id)
+        if not self.db.execute("SELECT 1 FROM production_batches WHERE id=?", (batch_id,)).fetchone():
+            raise KeyError(batch_id)
+        rows = self.db.execute("""
+            SELECT t.id,t.evidence FROM production_stages s JOIN tasks t ON t.id=s.task_id
+            WHERE s.batch_id=? AND s.stage='scene' AND t.state='completed'
+            ORDER BY s.item_no
+        """, (batch_id,)).fetchall()
+        # Each enqueue is independently durable and idempotent.
+        return [self.enqueue(actor,row["id"],row["evidence"]) for row in rows]
+
     def claim(self, actor):
         if actor != "owner":
             raise PermissionError("Local operator required")
@@ -256,6 +272,8 @@ def main():
     enq = sub.add_parser("enqueue")
     enq.add_argument("--task", required=True)
     enq.add_argument("--submission", required=True)
+    batch = sub.add_parser("enqueue-batch")
+    batch.add_argument("--batch", required=True)
     run = sub.add_parser("run-one")
     run.add_argument("--allow-render", required=True, action="store_true")
     run.add_argument("--blender", default="blender")
@@ -277,6 +295,9 @@ def main():
         queue = RenderQueue(company)
         if args.command == "enqueue":
             job = queue.enqueue("owner", args.task, args.submission)
+        elif args.command == "enqueue-batch":
+            print(json.dumps({"jobs":queue.enqueue_batch("owner",args.batch)},indent=2))
+            return
         elif args.command == "run-one":
             print(json.dumps(execute_one(queue, blender=args.blender, ffprobe=args.ffprobe), indent=2))
             return

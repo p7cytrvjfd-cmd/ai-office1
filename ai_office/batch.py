@@ -14,6 +14,18 @@ STAGES = (
     ("storyboard", "engineer", "Translate the approved script into a shot-by-shot technical storyboard: durations, camera, objects, materials, lighting, motion and required assets. Do not execute a render."),
 )
 MAX_ITEMS = 100
+SCENE_INSTRUCTION = (
+    "Convert the approved storyboard into one bounded native Blender preview scene. "
+    "Use only primitive geometry and the specified JSON contract. Do not claim to render. "
+    "This is a technical approximation of one shot, not the complete video."
+)
+
+
+def is_scene_task(company, task_id):
+    if not company.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='production_stages'").fetchone():
+        return False
+    return company.db.execute("SELECT 1 FROM production_stages WHERE task_id=? AND stage='scene'", (task_id,)).fetchone() is not None
+
 
 
 class BatchProduction:
@@ -75,6 +87,41 @@ class BatchProduction:
                     previous = task
             return batch_id
 
+    def extend_scenes(self, actor, batch_id):
+        """Opt-in scene tasks for every item; existing preproduction batches stay compatible."""
+        if actor != "owner":
+            raise PermissionError("Only owner may authorize scene generation")
+        with self.company._transaction():
+            batch = self.db.execute("SELECT * FROM production_batches WHERE id=?", (batch_id,)).fetchone()
+            if batch is None:
+                raise KeyError(batch_id)
+            storyboard = self.db.execute("""
+                SELECT item_no,task_id FROM production_stages
+                WHERE batch_id=? AND stage='storyboard' ORDER BY item_no
+            """, (batch_id,)).fetchall()
+            if len(storyboard) != batch["item_count"]:
+                raise ValueError("Incomplete batch structure")
+            results = []
+            for item in storyboard:
+                existing = self.db.execute("""
+                    SELECT task_id FROM production_stages
+                    WHERE batch_id=? AND item_no=? AND stage='scene'
+                """, (batch_id,item["item_no"])).fetchone()
+                if existing:
+                    results.append(existing["task_id"])
+                    continue
+                goal = f"Video {item['item_no']}/{batch['item_count']} | scene\nBatch brief: {batch['brief']}\n{SCENE_INSTRUCTION}"
+                task = self.company._create_task(actor, goal, "engineer",
+                                                 require_artifact=True, project_id=batch["project_id"])
+                self.db.execute("INSERT INTO production_stages VALUES(?,?,?,?,?)",
+                                (batch_id,item["item_no"],"scene",len(STAGES)+1,task))
+                self.company._add_dependency(actor,task,item["task_id"])
+                self.queue._enqueue(task)
+                self.company._event(task,actor,"production.stage_created",
+                                    {"batch":batch_id,"item":item["item_no"],"stage":"scene"})
+                results.append(task)
+            return results
+
     def status(self, actor, batch_id):
         if actor not in ("owner", "auditor"):
             raise PermissionError("Batch overview requires owner or auditor")
@@ -95,8 +142,9 @@ class BatchProduction:
                 state = stage["state"]
                 totals[state] = totals.get(state, 0) + 1
             finished = sum(s["stage"] == STAGES[-1][0] and s["state"] == "completed" for s in stages)
+            scenes = sum(s["stage"] == "scene" and s["state"] == "completed" for s in stages)
             return {**dict(row), "stage_counts": totals, "completed_storyboards": finished,
-                    "stages": stages}
+                    "completed_scenes": scenes, "stages": stages}
 
 
 def main():
@@ -108,6 +156,8 @@ def main():
     create.add_argument("--request-key", required=True)
     create.add_argument("--brief", required=True)
     create.add_argument("--count", type=int, required=True)
+    extend = sub.add_parser("extend-scenes")
+    extend.add_argument("--batch", required=True)
     status = sub.add_parser("status")
     status.add_argument("--batch", required=True)
     args = parser.parse_args()
@@ -117,6 +167,8 @@ def main():
             batch = production.create("owner", args.project, args.request_key, args.brief, args.count)
         else:
             batch = args.batch
+            if args.command == "extend-scenes":
+                production.extend_scenes("owner",batch)
         print(json.dumps(production.status("owner", batch), ensure_ascii=False, indent=2))
 
 

@@ -79,3 +79,6 @@ Added bounded JSON scene validation, fixed Blender 4.x script, explicit local CL
 
 ## Supervised Render Manager checkpoint
 Added ai_office/render_queue.py, CLI and five regression tests. Owner-approved scene submissions are bound to durable jobs; claims fence stale workers, one render runs per database, video payloads have bounded storage and digest checks, and video review and owner approval are separate from scene approval. Tests are authored, not executed in this connector session. Container cannot resolve GitHub; Blender unavailable. No live provider calls or production render. Batch generation of structured scenes and portal integration remain pending. See docs/render-queue.md.
+
+## Batch-to-render bridge
+Added optional scene tasks per existing preproduction item, strict JSON generation/validation in specialist worker, and owner-authorized enqueue of approved batch scenes into the render queue. Three regression tests authored for the extension, fixture-model structured handoff and invalid output rejection. Not executed in connector session; no live LLM or Blender run. This is a one-shot primitive preview per item, not a full video production system. Existing three-stage batches remain unchanged until extended.
