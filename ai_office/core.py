@@ -21,6 +21,7 @@ from .model_router import initialize as initialize_routing
 from .learning import initialize as initialize_learning
 from .orchestrator import initialize as initialize_dispatch
 from .communication import initialize as initialize_communication
+from .social_intelligence import initialize as initialize_social
 
 
 @dataclass(frozen=True)
@@ -95,6 +96,7 @@ class CompanyOS:
         initialize_learning(self.db)
         initialize_dispatch(self.db)
         initialize_communication(self.db)
+        initialize_social(self.db)
 
     @contextmanager
     def _transaction(self):

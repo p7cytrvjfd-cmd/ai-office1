@@ -133,3 +133,6 @@ Added scoped owner local budget/research/cycle controls, verified proposal/repor
 
 ## Communication checkpoint
 Added task-scoped durable owner consultations, bounded role context, project budget integration, CLI preview/reply/recovery, Command Center message queue/history. Four fixture tests authored; CI separate. Media Intelligence architecture documented, no platform collectors yet. Prior CI 48176635869: 170 discovered, 167 passed, 3 skipped.
+
+## Social Intelligence checkpoint
+Added authorized export source registry, immutable observation/batch digests, atomic deduplicated import, source-local view growth, explicit unranked states, expiry/revoke/purge and Command Center media telemetry. Six tests authored. Prior communication CI 48177575543: 174 discovered, 171 passed, 3 skipped. No external social access, actual content analysis or paid calls. See docs/social-intelligence.md.

@@ -10,3 +10,6 @@ Official references checked 2026-12-09:
 - https://developers.facebook.com/docs/graph-api/overview/rate-limiting/
 - https://developers.tiktok.com/products/research-api/
 - https://core.telegram.org/api/terms
+
+## First implemented layer
+Social Intelligence Core v0.1 accepts local authorized analytics exports and calculates source-local view growth. See [social-intelligence.md](social-intelligence.md). All other stages and platform adapters remain proposed.

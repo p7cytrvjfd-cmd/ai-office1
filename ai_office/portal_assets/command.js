@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id);
 const token=location.hash.slice(1)||sessionStorage.getItem("office.session")||"";
 if(location.hash){sessionStorage.setItem("office.session",token);history.replaceState(null,"",location.pathname);}
-const titles={overview:"Command Center",knowledge:"Knowledge Graph",competency:"Competency",learning:"Evolution Lab",research:"Research Intelligence",models:"Model Routing",communication:"Employee Communication"};
+const titles={overview:"Command Center",knowledge:"Knowledge Graph",competency:"Competency",learning:"Evolution Lab",research:"Research Intelligence",models:"Model Routing",communication:"Employee Communication",social:"Media Intelligence"};
 let view="overview",snapshot=null,serial=0,focus="",query="";
 function el(tag,text,cls){const x=document.createElement(tag);if(text!==undefined)x.textContent=String(text);if(cls)x.className=cls;return x;}
 async function api(path,body){const opts={headers:{Authorization:"Bearer "+token},cache:"no-store"};if(body!==undefined){opts.method="POST";opts.headers["Content-Type"]="application/json";opts.body=JSON.stringify(body);}const res=await fetch(path,opts);if(!res.ok)throw Error("Операция отклонена: HTTP "+res.status+" — обновите данные.");return res.json();}
@@ -108,7 +108,24 @@ finally{changing=false;b.disabled=false;$("project").disabled=false;$("refresh")
 const history=panel("Последние 20 сообщений проекта");if(!data.turns.length)history.append(el("p","Пока нет консультаций","empty"));
 for(const t of data.turns){const row=el("article",undefined,"record");row.append(el("h3",t.employee+" · "+t.state),fields({"ID":t.id,"Задача":t.task_id,"Модель":t.model,"Время UTC":t.created_at}),el("p",t.message,"chat-text"));if(t.answer)row.append(el("p",t.answer,"chat-answer chat-text"));if(t.error)row.append(el("p",t.error,"muted"));history.append(row);}
 }
-const views={overview,knowledge:graph,competency,learning,research,models,communication};
+function social(s){
+const data=s.social,summary=panel("Social Intelligence / Authorized imports");
+summary.append(el("p","Импортированные метрики. Не прямой мониторинг платформ. Рейтинг только внутри источника и ниши, не прогноз вирусности.","muted"));
+summary.append(fields({"Источников":data.sources.length,"Снимок":new Date(data.as_of*1000).toLocaleString()}));
+if(!data.sources.length)summary.append(el("p","Источники не зарегистрированы. Импорт доступен через CLI social_intelligence.","empty"));
+const labels={measured:"Измерено",stale:"Устарело",views_unknown:"Просмотры неизвестны",counter_decreased:"Снижение счётчика",interval_out_of_range:"Интервал вне диапазона",insufficient_observations:"Недостаточно замеров",invalid_evidence:"Нарушена целостность"};
+for(const source of data.sources){
+const box=panel(source.platform.toUpperCase()+" / "+source.name);
+box.append(fields({"Ниша":source.niche,"Статус":source.state,"Основание доступа":source.rights,"Определение просмотров":source.view_definition,"Срок хранения":new Date(source.expires*1000).toLocaleString(),"Публикаций":source.items,"С измеренным ростом":source.measured}));
+if(source.state!=="active"){box.append(el("p","Данные недоступны: источник отключён или срок хранения истёк.","empty"));continue;}
+box.append(el("h3","Динамика просмотров · первые 20"));
+table(box,["Публикация","Просмотры","Прирост","Просмотров / час","Интервал, ч"],source.ranking.map(r=>[r.item_key,r.metrics.views,r.delta_views,r.growth_per_hour,(r.interval_seconds/3600).toFixed(2)]));
+box.append(el("h3","Без рейтинга · первые 20"));
+table(box,["Публикация","Просмотры","Причина"],source.unranked.map(r=>[r.item_key,r.metrics?.views,labels[r.state]||r.state]));
+const details=el("details");details.append(el("summary","Происхождение измерений"));
+for(const r of source.ranking){details.append(el("h3",r.item_key),fields({"Последний замер UTC":new Date(r.observed*1000).toISOString(),"SHA-256 наблюдений":r.evidence}));}box.append(details);
+}}
+const views={overview,knowledge:graph,competency,learning,research,models,communication,social};
 function render(){ $("heading").textContent=titles[view];$("sectionCode").textContent="ORDO / "+view.toUpperCase();$("content").replaceChildren();if(snapshot)views[view](snapshot);else $("content").append(el("p","Выберите проект для просмотра реальных данных.","empty"));}
 async function refresh(){const id=$("project").value,n=++serial;snapshot=null;focus="";query="";render();if(!id){$("status").textContent="Проект не выбран";return;}$("status").textContent="Загрузка снимка базы…";try{const s=await api("/api/command/"+encodeURIComponent(id));if(n!==serial)return;snapshot=s;$("status").textContent=s.project.name+" · Снимок получен "+new Date().toLocaleTimeString();render();}catch(e){if(n===serial){$("status").textContent=e.message;render();}}}
 $("tabs").addEventListener("click",e=>{const b=e.target.closest("button[data-view]");if(!b)return;view=b.dataset.view;for(const t of $("tabs").querySelectorAll("button"))t.removeAttribute("aria-current");b.setAttribute("aria-current","page");render();});
