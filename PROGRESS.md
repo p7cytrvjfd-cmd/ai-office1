@@ -106,3 +106,6 @@ Added read-only typed project graph with source-backed relationships, evidence i
 
 ## Research Scheduler checkpoint
 Added disabled-by-default per-project scheduling policies, conservative global production admission checks, daily UTC tick quotas and cooldowns, offline investigation/screening inbox, optional bounded public GitHub discovery, durable single running tick with manual recovery, and finite foreground loop. Seven regression tests authored, not executed. No installed daemon, scheduled service, live scheduler network calls, LLM calls or automatic promotion. See docs/research-scheduler.md.
+
+## Competency Engine checkpoint
+Added owner-configured skill/protocol targets, current-version evidence assessment with report reproduction where supported, unknown/critical/gap/met states, deduplicated targeted research leads, CLI and authenticated local portal endpoint. Five regression tests authored, not executed. No general intelligence scores, CEO profile aggregation, actual training, model provenance or paid calls. See docs/competency-engine.md.

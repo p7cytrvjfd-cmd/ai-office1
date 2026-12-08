@@ -109,6 +109,11 @@ class ResearchScheduler:
                 return ("investigate_failure",str(row["event_seq"]),
                         {"event_seq":row["event_seq"],"task":row["task_id"],
                          "specialist":row["specialist"],"submission":row["submission"]})
+        # Measured gaps take priority over unscreened external leads.
+        from .competency import CompetencyEngine
+        gap=CompetencyEngine(self.company).next_gap(project)
+        if gap:
+            return gap
         # Sources need manual independent screening, not an automatic positive verdict.
         row=self.db.execute("""
             SELECT s.id,s.sha256 FROM research_sources s WHERE s.project_id=? AND s.state='discovered'

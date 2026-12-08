@@ -18,3 +18,6 @@ python -m ai_office.research_scheduler --db office.db disable --project PROJECT_
 ```
 
 The foreground loop is finite and exits on disabled state or Ctrl-C. It is not installed as a daemon or started by the application. The trusted local operator may use an external scheduler after validation. Seven regression tests authored, not executed in connector session; no real scheduled or paid calls. Next: explicit completion/pin handoff, task-aware opportunity prioritization, competency assessment, budgeted model proposals and experiment acquisition. See research-engine.md and skill-evolution.md.
+
+## Competency-driven leads
+After recorded failure leads, the scheduler can now create a deduplicated competency-gap lead from an explicitly configured target and intact current-version trial reports. See [competency-engine.md](competency-engine.md). No paid training is launched.
