@@ -10,6 +10,7 @@ import sqlite3
 import webbrowser
 
 from .core import CompanyOS
+from .jobs import JobQueue
 from .office_graph import overview, task_graph
 from .library import catalog
 
@@ -83,12 +84,29 @@ class Handler(BaseHTTPRequestHandler):
                         return self.send(200, data, "application/octet-stream", attachment=True)
                 elif self.path == "/api/tasks":
                     data = self.json_body()
-                    if (not isinstance(data, dict) or set(data) != {"goal", "assignee"} or
+                    if (not isinstance(data, dict) or set(data) - {"goal", "assignee", "project"} or
+                            not {"goal", "assignee"} <= set(data) or
                             not isinstance(data["goal"], str) or not 1 <= len(data["goal"].strip()) <= 2000 or
-                            data["assignee"] not in ("designer", "engineer")):
+                            data["assignee"] not in ("designer", "engineer") or
+                            not isinstance(data.get("project", ""), str)):
                         raise ValueError("Проверьте цель и исполнителя")
-                    task = company.create_task("owner", data["goal"].strip(), data["assignee"], require_artifact=True)
+                    task = company.create_task("owner", data["goal"].strip(), data["assignee"], require_artifact=True,
+                                               project_id=data.get("project") or None)
                     return self.send(201, {"id": task})
+                elif self.path == "/api/projects":
+                    data = self.json_body()
+                    if not isinstance(data, dict) or set(data) != {"name", "brief"}:
+                        raise ValueError("Проверьте поля проекта")
+                    return self.send(201, {"id": company.create_project("owner", data["name"], data["brief"])})
+                elif match := re.fullmatch("/api/task/(" + ID + ")/enqueue", self.path):
+                    if self.json_body() != {}:
+                        raise ValueError("Некорректный запрос")
+                    return self.send(200, {"job": JobQueue(company).enqueue(match[1])})
+                elif match := re.fullmatch("/api/job/(" + ID + ")/abandon", self.path):
+                    if self.json_body() != {}:
+                        raise ValueError("Некорректный запрос")
+                    JobQueue(company).abandon(match[1])
+                    return self.send(200, {"job": match[1]})
                 elif match := re.fullmatch("/api/task/(" + ID + ")/approve", self.path):
                     if self.json_body() != {}:
                         raise ValueError("Некорректный запрос")

@@ -17,7 +17,10 @@ EVENTS = {"task.created": "Задача поставлена", "task.started": "
           "reel.visual_review_recorded": "Визуальное заключение по Reels",
           "reel.shoot_requested": "Запрос плана досъёмки", "reel.shoot_failed": "Сбой планирования съёмки",
           "reel.shoot_planned": "План досъёмки готов", "reel.take_registered": "Дубль зарегистрирован",
-          "reel.take_used": "Дубль передан в монтаж"}
+          "reel.take_used": "Дубль передан в монтаж", "work.queued": "Задание в очереди",
+          "work.claimed": "Исполнитель взял задание", "work.submitted": "Исполнитель сдал результат",
+          "work.failed": "Выполнение прервано", "work.abandoned": "Владелец остановил выполнение",
+          "work.stale": "Задание устарело"}
 
 
 class Graph:
@@ -47,12 +50,14 @@ def overview(company):
         g.node(actor, NAMES[actor], person.role, column, {"ID": actor, "Отдел": OFFICES[person.office]})
         lead = {"engineer": "dev-ceo", "designer": "design-ceo"}.get(actor, person.office)
         g.edge(lead, actor, "руководит" if person.role == "specialist" else "роль")
-    tasks = [dict(row) for row in company.db.execute(
-        "SELECT id,goal,assignee,state FROM tasks ORDER BY rowid DESC")]
+    tasks = [dict(row) for row in company.db.execute("""
+        SELECT t.id,t.goal,t.assignee,t.state,a.project_id FROM tasks t
+        LEFT JOIN project_tasks a ON a.task_id=t.id ORDER BY t.rowid DESC""")]
+    projects = [dict(row) for row in company.db.execute("SELECT id,name FROM projects ORDER BY name,id")]
     for task in tasks:
         key = g.node("task/" + task["id"], task["goal"], "task", 4, task)
         g.edge(task["assignee"], key, "исполняет")
-    return {**g.result(), "tasks": tasks, "architecture": architecture()}
+    return {**g.result(), "tasks": tasks, "projects": projects, "architecture": architecture()}
 
 
 def architecture():
@@ -81,6 +86,10 @@ def architecture():
          "Внешний HTTPS-адаптер. Ключ задаётся в окружении. Наличие интеграции не означает активный запрос."),
         ("openrouter", "OpenRouter", "system", 3, "ai_office.gateway.OpenRouterChat",
          "Отдельный ключ и выбранная оператором модель. Подключается через --provider openrouter."),
+        ("queue", "Очередь исполнения", "system", 1, "ai_office/jobs.py",
+         "Один активный запуск на задачу. Атомарный захват, остановка и сдача версии артефакта."),
+        ("worker", "Исполнитель задач", "system", 1, "ai_office/worker.py",
+         "Инженер и дизайнер получают цель, бриф своего проекта и замечания. Результат передаётся аудитору."),
     ]
     for key, title, kind, column, source, purpose in components:
         g.node(key, title, kind, column, {"Назначение": purpose, "Исходный код": source})
@@ -91,6 +100,8 @@ def architecture():
         ("council","gateway","вывод модели"), ("audit","gateway","вывод модели"),
         ("audit","artifact","чтение версии"), ("gateway","provider","HTTPS"),
         ("gateway","openrouter","HTTPS"),
+        ("portal","queue","поставить или остановить"), ("worker","queue","берёт и сдаёт задание"),
+        ("worker","gateway","запрос модели"), ("queue","sqlite","состояние и журнал"),
     ]:
         g.edge(source, target, label)
     return g.result()
@@ -98,6 +109,9 @@ def architecture():
 
 def task_graph(company, task_id):
     task = company.task(task_id)
+    project = company.task_project(task_id)
+    if project:
+        task["project"] = project
     g = Graph()
     root = g.node("task/" + task_id, task["goal"], "task", 1, task)
     actors = {}
@@ -111,6 +125,16 @@ def task_graph(company, task_id):
 
     g.edge(actor_node(task["assignee"]), root, "исполняет")
     tables = {r[0] for r in company.db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    jobs = {}
+    active = False
+    if "work_jobs" in tables:
+        for row in company.db.execute("SELECT id,actor,status,submission FROM work_jobs WHERE task_id=? ORDER BY seq",
+                                      (task_id,)):
+            key = g.node("job/" + row["id"], NAMES[row["actor"]] + " · исполнение", "job", 3, dict(row))
+            jobs[row["id"]] = key
+            g.edge(root, key, "исполнение")
+            active |= row["status"] in {"queued", "running"}
+    task["active_work"] = active
     positions = {}
     if "councils" in tables:
         meeting = company.db.execute("SELECT status,models FROM councils WHERE task_id=?", (task_id,)).fetchone()
@@ -173,6 +197,8 @@ def task_graph(company, task_id):
         artifact = artifacts.get(payload.get("submission") or payload.get("evidence"))
         if artifact:
             g.edge(key, artifact, "версия")
+        if payload.get("job") in jobs:
+            g.edge(key, jobs[payload["job"]], "выполнение")
         if kind.startswith("audit.") and "advisory_reviews" in tables and artifact:
             g.edge(key, "audit/" + payload["submission"], "оценка")
         if kind.startswith("council.") and payload.get("turn") in positions:

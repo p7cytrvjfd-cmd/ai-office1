@@ -54,6 +54,13 @@ class CompanyOS:
                 digest TEXT NOT NULL, content BLOB NOT NULL
             );
             CREATE INDEX IF NOT EXISTS submissions_by_task ON submissions(task_id);
+            CREATE TABLE IF NOT EXISTS projects (
+                id TEXT PRIMARY KEY, name TEXT NOT NULL, brief TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS project_tasks (
+                task_id TEXT PRIMARY KEY REFERENCES tasks(id),
+                project_id TEXT NOT NULL REFERENCES projects(id)
+            );
         """)
 
     @contextmanager
@@ -79,7 +86,22 @@ class CompanyOS:
             raise KeyError(task_id)
         return dict(row)
 
-    def create_task(self, actor: str, goal: str, assignee: str, *, require_artifact: bool = False) -> str:
+    def create_project(self, actor, name, brief=""):
+        if actor != "owner":
+            raise PermissionError("Owner required")
+        if not isinstance(name, str) or not 1 <= len(name.strip()) <= 100 or not isinstance(brief, str) or len(brief) > 2000:
+            raise ValueError("Invalid project name or brief")
+        project_id = uuid4().hex
+        self.db.execute("INSERT INTO projects VALUES(?,?,?)", (project_id, name.strip(), brief.strip()))
+        return project_id
+
+    def task_project(self, task_id):
+        row = self.db.execute("""SELECT p.* FROM projects p JOIN project_tasks a ON p.id=a.project_id
+                              WHERE a.task_id=?""", (task_id,)).fetchone()
+        return dict(row) if row else None
+
+    def create_task(self, actor: str, goal: str, assignee: str, *, require_artifact: bool = False,
+                    project_id: str | None = None) -> str:
         if type(require_artifact) is not bool:
             raise ValueError("Explicit boolean required for artifact policy")
         employee = EMPLOYEES.get(assignee)
@@ -94,33 +116,49 @@ class CompanyOS:
             raise ValueError("Goal is required")
         task_id = uuid4().hex
         with self._transaction():
+            if project_id is not None and not self.db.execute("SELECT 1 FROM projects WHERE id=?", (project_id,)).fetchone():
+                raise ValueError("Unknown project")
             self.db.execute(
                 "INSERT INTO tasks(id,goal,assignee,state) VALUES(?,?,?,?)",
                 (task_id, goal, assignee, "queued"),
             )
             if require_artifact:
                 self.db.execute("INSERT INTO artifact_required VALUES(?)", (task_id,))
+            if project_id is not None:
+                self.db.execute("INSERT INTO project_tasks VALUES(?,?)", (task_id, project_id))
             self._event(task_id, actor, "task.created", {
                 "assignee": assignee, "goal": goal, "require_artifact": require_artifact,
+                **({"project": project_id} if project_id else {}),
             })
         return task_id
 
     def start(self, actor: str, task_id: str, *, revision_of: str | None = None):
         with self._transaction():
-            task = self.task(task_id)
-            if actor != task["assignee"]:
-                raise PermissionError("Only assignee may start")
-            if task["state"] not in ("queued", "revision"):
-                raise ValueError("Task is not ready")
-            if revision_of is not None and (task["state"] != "revision" or task["evidence"] != revision_of):
-                raise ValueError("The selected submission must be the current revision")
-            self.db.execute("UPDATE tasks SET state='running' WHERE id=?", (task_id,))
-            self._event(task_id, actor, "task.started", {"revision_of": revision_of} if revision_of else {})
+            self._check_work_owns_task(task_id)
+            self._start(actor, task_id, revision_of)
+
+    def _check_work_owns_task(self, task_id):
+        if self.db.execute("SELECT 1 FROM sqlite_master WHERE name='work_jobs'").fetchone() and self.db.execute(
+            "SELECT 1 FROM work_jobs WHERE task_id=? AND status IN ('queued','running')", (task_id,)
+        ).fetchone():
+            raise ValueError("Task has an active specialist job")
+
+    def _start(self, actor, task_id, revision_of=None):
+        task = self.task(task_id)
+        if actor != task["assignee"]:
+            raise PermissionError("Only assignee may start")
+        if task["state"] not in ("queued", "revision"):
+            raise ValueError("Task is not ready")
+        if revision_of is not None and (task["state"] != "revision" or task["evidence"] != revision_of):
+            raise ValueError("The selected submission must be the current revision")
+        self.db.execute("UPDATE tasks SET state='running' WHERE id=?", (task_id,))
+        self._event(task_id, actor, "task.started", {"revision_of": revision_of} if revision_of else {})
 
     def submit(self, actor: str, task_id: str, evidence: str):
         if not evidence.strip():
             raise ValueError("Evidence reference is required")
         with self._transaction():
+            self._check_work_owns_task(task_id)
             self._check_submission(actor, task_id)
             if self._requires_artifact(task_id):
                 raise ValueError("This task requires submit_artifact")
@@ -145,13 +183,16 @@ class CompanyOS:
         if not isinstance(content, bytes) or not 0 < len(content) <= 1048576:
             raise ValueError("Supply 1 to 1048576 bytes of evidence")
         with self._transaction():
-            self._check_submission(actor, task_id)
-            # Once bytes are submitted, later revisions also require managed evidence.
-            self.db.execute("INSERT OR IGNORE INTO artifact_required VALUES(?)", (task_id,))
-            submission = uuid4().hex
-            digest = hashlib.sha256(content).hexdigest()
-            self.db.execute("INSERT INTO submissions VALUES(?,?,?,?)", (submission, task_id, digest, content))
-            self._submit_for_review(actor, task_id, submission, {"sha256": digest, "bytes": len(content)})
+            self._check_work_owns_task(task_id)
+            return self._store_artifact(actor, task_id, content)
+
+    def _store_artifact(self, actor, task_id, content):
+        self._check_submission(actor, task_id)
+        self.db.execute("INSERT OR IGNORE INTO artifact_required VALUES(?)", (task_id,))
+        submission = uuid4().hex
+        digest = hashlib.sha256(content).hexdigest()
+        self.db.execute("INSERT INTO submissions VALUES(?,?,?,?)", (submission, task_id, digest, content))
+        self._submit_for_review(actor, task_id, submission, {"sha256": digest, "bytes": len(content)})
         return submission
 
     def _verified_artifact(self, task_id, submission):

@@ -473,3 +473,9 @@ textarea {
 #library article { border-top: 1px solid var(--line); padding: 10px 0; }
 #library article p { margin: 4px 0; }
 #library a { color: var(--mint); }
+
+#projectFilter {
+  max-width: 100%;
+  width: 100%;
+  margin-top: 7px;
+}

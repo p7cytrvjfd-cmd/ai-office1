@@ -1,0 +1,91 @@
+"""Durable execution queue for specialist work."""
+from uuid import uuid4
+
+from .core import CompanyOS
+
+
+class JobQueue:
+    def __init__(self, company: CompanyOS):
+        self.company, self.db = company, company.db
+        self.db.executescript("""
+            CREATE TABLE IF NOT EXISTS work_jobs(
+                seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT UNIQUE NOT NULL,
+                task_id TEXT NOT NULL REFERENCES tasks(id), actor TEXT NOT NULL,
+                previous_state TEXT NOT NULL, previous_evidence TEXT,
+                status TEXT NOT NULL, submission TEXT REFERENCES submissions(id));
+            CREATE UNIQUE INDEX IF NOT EXISTS one_active_work_job ON work_jobs(task_id)
+                WHERE status IN ('queued','running');
+        """)
+
+    def enqueue(self, task_id):
+        with self.company._transaction():
+            existing = self.db.execute(
+                "SELECT id FROM work_jobs WHERE task_id=? AND status IN ('queued','running')", (task_id,)
+            ).fetchone()
+            if existing:
+                return existing["id"]
+            task = self.company.task(task_id)
+            if task["state"] not in {"queued", "revision"}:
+                raise ValueError("Task must be queued or returned for revision")
+            job_id = uuid4().hex
+            self.db.execute("""INSERT INTO work_jobs(id,task_id,actor,previous_state,previous_evidence,status)
+                VALUES(?,?,?,?,?,'queued')""", (job_id, task_id, task["assignee"], task["state"], task["evidence"]))
+            self.company._event(task_id, "owner", "work.queued", {"job": job_id, "assignee": task["assignee"]})
+            return job_id
+
+    def claim(self, actor, provider, model):
+        with self.company._transaction():
+            waiting = self.db.execute("SELECT * FROM work_jobs WHERE actor=? AND status='queued' ORDER BY seq",
+                                      (actor,)).fetchall()
+            for row in waiting:
+                job = dict(row)
+                task = self.company.task(job["task_id"])
+                if task["state"] != job["previous_state"] or task["evidence"] != job["previous_evidence"]:
+                    self._stop(job, "stale")
+                    continue
+                revision = task["evidence"] if task["state"] == "revision" else None
+                self.company._start(actor, task["id"], revision)
+                self.db.execute("UPDATE work_jobs SET status='running' WHERE id=?", (job["id"],))
+                self.company._event(task["id"], actor, "work.claimed",
+                                    {"job": job["id"], "provider": provider, "model": model})
+                return job, task, self.company.task_project(task["id"])
+        return None
+
+    def complete(self, job_id, artifact, usage):
+        if not isinstance(artifact, bytes) or not 0 < len(artifact) <= 1048576:
+            raise ValueError("Invalid artifact size")
+        with self.company._transaction():
+            job = self._running(job_id)
+            version = self.company._store_artifact(job["actor"], job["task_id"], artifact)
+            self.db.execute("UPDATE work_jobs SET status='submitted',submission=? WHERE id=?", (version, job["id"]))
+            self.company._event(job["task_id"], job["actor"], "work.submitted",
+                                {"job": job["id"], "submission": version, **usage})
+            return version
+
+    def _running(self, job_id):
+        row = self.db.execute("SELECT * FROM work_jobs WHERE id=? AND status='running'", (job_id,)).fetchone()
+        if row is None:
+            raise ValueError("Job is no longer the active execution")
+        return row
+
+    def _stop(self, job, status, metadata=None):
+        if job["status"] == "running":
+            self.db.execute("""UPDATE tasks SET state=? WHERE id=? AND state='running'
+                            AND evidence IS ?""", (job["previous_state"], job["task_id"], job["previous_evidence"]))
+        self.db.execute("UPDATE work_jobs SET status=? WHERE id=?", (status, job["id"]))
+        self.company._event(job["task_id"], "owner" if status == "abandoned" else job["actor"],
+                            "work." + status, {"job": job["id"], **(metadata or {})})
+
+    def fail(self, job_id, error, usage):
+        with self.company._transaction():
+            row = self.db.execute("SELECT * FROM work_jobs WHERE id=? AND status='running'", (job_id,)).fetchone()
+            if row:
+                self._stop(row, "failed", {"error": error, **usage})
+
+    def abandon(self, job_id):
+        with self.company._transaction():
+            job = self.db.execute("SELECT * FROM work_jobs WHERE id=? AND status IN ('queued','running')",
+                                  (job_id,)).fetchone()
+            if job is None:
+                raise ValueError("Job is no longer queued or running")
+            self._stop(job, "abandoned")

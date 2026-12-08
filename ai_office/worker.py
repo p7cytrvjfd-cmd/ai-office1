@@ -1,0 +1,77 @@
+"""Run one queued specialist job and submit its versioned Markdown deliverable."""
+import argparse
+from contextlib import closing
+import json
+
+from .core import CompanyOS
+from .gateway import GatewayError, Request, configured_gateway
+from .jobs import JobQueue
+
+
+ROLES = {
+    "designer": "Act as the design specialist. Deliver concrete interaction states, content and layout decisions "
+                "appropriate to the requested artifact. Include how to verify the design.",
+    "engineer": "Act as the engineering specialist. Deliver the requested implementation draft, technical design "
+                "or test specification. Include clear inputs, outputs, edge cases and how to verify it.",
+}
+
+
+def execute_one(queue, gateway, actor, model):
+    if actor not in ROLES or not isinstance(model, str) or not model.strip() or len(model) > 200:
+        raise ValueError("Select a registered specialist and explicit model")
+    claimed = queue.claim(actor, gateway.provider_name, model)
+    if claimed is None:
+        return None
+    job, task, project = claimed
+    previous = None
+    usage = {"provider": gateway.provider_name, "model": model}
+    try:
+        if job["previous_evidence"] and queue.company._requires_artifact(task["id"]):
+            previous = queue.company.read_artifact(actor, task["id"], job["previous_evidence"])[:10000]
+            previous = (previous.decode("utf-8", errors="replace") if b"\x00" not in previous else
+                        "Previous artifact is binary. Use the review notes.")
+        request = Request(model, ROLES[actor] + " Return one self-contained Markdown draft. Work only "
+                          "from the provided task and context. List missing evidence explicitly. "
+                          "Label checks as proposed unless their execution is in the provided evidence. "
+                          "Do not claim to have written files, used tools, or deployed anything.",
+                          json.dumps({"goal": task["goal"], "project": project, "review": task["review"],
+                                      "previous_draft_excerpt": previous}, ensure_ascii=False), 1536)
+        reply = gateway.complete(request)
+        usage.update(model=reply.model, input_tokens=reply.input_tokens,
+                     output_tokens=reply.output_tokens, cost_usd=reply.cost_usd)
+        output = reply.text.encode("utf-8")
+        if not reply.text.strip() or len(output) > 24000 or b"\x00" in output:
+            raise ValueError("Worker must return a nonempty text artifact within 24 KB")
+        version = queue.complete(job["id"], output, usage)
+        return {"job": job["id"], "task": task["id"], "submission": version, **usage}
+    except (GatewayError, ValueError) as exc:
+        queue.fail(job["id"], type(exc).__name__, usage)
+        raise
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--db", required=True)
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("enqueue").add_argument("--task", required=True)
+    commands.add_parser("abandon").add_argument("--job", required=True)
+    work = commands.add_parser("run-one")
+    work.add_argument("--actor", choices=ROLES, required=True)
+    work.add_argument("--provider", choices=("openai", "openrouter"), required=True)
+    work.add_argument("--model", required=True)
+    work.add_argument("--allow-provider-calls", required=True, action="store_true")
+    args = parser.parse_args()
+    with closing(CompanyOS(args.db)) as company:
+        queue = JobQueue(company)
+        if args.command == "run-one":
+            result = execute_one(queue, configured_gateway(args.provider), args.actor, args.model)
+        elif args.command == "enqueue":
+            result = {"job": queue.enqueue(args.task)}
+        else:
+            queue.abandon(args.job)
+            result = {"abandoned": args.job}
+        print(json.dumps(result, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()

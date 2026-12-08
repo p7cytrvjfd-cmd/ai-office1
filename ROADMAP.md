@@ -38,3 +38,4 @@ Evidence checkpoint: optional versioned SQLite artifacts, integrity checks and i
 
 Dashboard checkpoint: a loopback owner console exposes the organization graph, source architecture map and task evidence/decision graphs, with local owner actions. Production hosting, multi-user identity, execution tooling and live model evaluation remain future milestones.
 The research registry, role-scoped initial practices and Design CEO pilot sequence are described in [Intelligence Library](docs/intelligence-library.md).
+Execution checkpoint: persistent projects and specialist queues are available in the owner portal. Text drafts travel through the existing independent review and evidence gates. Isolated tool execution remains a separate milestone.

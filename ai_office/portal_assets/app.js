@@ -5,12 +5,24 @@ if (location.hash) {
   sessionStorage.setItem("office.session", token);
   history.replaceState(null, "", location.pathname);
 }
-const types = {fact:"Условие задачи",interface:"Точка входа",system:"Компонент",store:"Хранилище",owner:"Владелец",office:"Отдел",ceo:"Руководитель",specialist:"Специалист",auditor:"Аудитор",task:"Задача",event:"Событие",artifact:"Артефакт",audit:"Оценка",council:"Совещание",position:"Ход CEO"};
-const states = {queued:"В очереди",running:"В работе",revision:"На доработке",review:"На аудите",awaiting_owner:"На приёмке",completed:"Завершена",agreed:"Согласовано",escalated:"Требуется решение",in_flight:"Ожидание ответа",ready:"Готово к ходу",failed:"Ошибка",complete:"Завершено"};
-const keys = {decision:"Решение",choice:"Выбор",alternative:"Альтернатива",tradeoff:"Компромисс",fact_id:"Опорный факт",experiment:"Предложенный эксперимент",failure_condition:"Условие пересмотра",id:"Идентификатор",task_id:"Задача",goal:"Цель",assignee:"Исполнитель",state:"Статус",evidence:"Материалы",review:"Заключение",actor:"Участник",position:"Позиция",proposal:"Предложение",objection:"Возражение",accepts_pair:"Приняты оба предложения",input_tokens:"Входные токены",output_tokens:"Выходные токены",created_at:"Время (UTC)",seq:"Номер события",kind:"Тип события",payload:"Данные события",submission:"Версия",digest:"SHA-256",bytes:"Размер, байт",recommendation:"Рекомендация",finding:"Заключение",quote:"Цитата",turn:"Индекс хода",model:"Модель",status:"Статус",accepted:"Принято",reason:"Обоснование",require_artifact:"Артефакт обязателен"};
+const types = {job:"Исполнение",fact:"Условие задачи",interface:"Точка входа",system:"Компонент",store:"Хранилище",owner:"Владелец",office:"Отдел",ceo:"Руководитель",specialist:"Специалист",auditor:"Аудитор",task:"Задача",event:"Событие",artifact:"Артефакт",audit:"Оценка",council:"Совещание",position:"Ход CEO"};
+const states = {submitted:"Передано на аудит",stale:"Устарело",abandoned:"Остановлено",queued:"В очереди",running:"В работе",revision:"На доработке",review:"На аудите",awaiting_owner:"На приёмке",completed:"Завершена",agreed:"Согласовано",escalated:"Требуется решение",in_flight:"Ожидание ответа",ready:"Готово к ходу",failed:"Ошибка",complete:"Завершено"};
+const keys = {active_work:"Есть задание в очереди",decision:"Решение",choice:"Выбор",alternative:"Альтернатива",tradeoff:"Компромисс",fact_id:"Опорный факт",experiment:"Предложенный эксперимент",failure_condition:"Условие пересмотра",id:"Идентификатор",task_id:"Задача",goal:"Цель",assignee:"Исполнитель",state:"Статус",evidence:"Материалы",review:"Заключение",actor:"Участник",position:"Позиция",proposal:"Предложение",objection:"Возражение",accepts_pair:"Приняты оба предложения",input_tokens:"Входные токены",output_tokens:"Выходные токены",created_at:"Время (UTC)",seq:"Номер события",kind:"Тип события",payload:"Данные события",submission:"Версия",digest:"SHA-256",bytes:"Размер, байт",recommendation:"Рекомендация",finding:"Заключение",quote:"Цитата",turn:"Индекс хода",model:"Модель",status:"Статус",accepted:"Принято",reason:"Обоснование",require_artifact:"Артефакт обязателен"};
 const roles = {engineer:"Инженер",designer:"Дизайнер","dev-ceo":"CEO разработки","design-ceo":"CEO дизайна",owner:"Владелец",auditor:"Аудитор"};
 const svgNS = "http://www.w3.org/2000/svg";
 let data, office, taskId="", selected="", serial=0, points=new Map(), byId=new Map();
+function renderTasks() {
+  const project = $("projectFilter").value;
+  const tasks = office.tasks.filter(t => !project || t.project_id === project);
+  $("taskcount").textContent = tasks.length;
+  $("tasks").replaceChildren();
+  for (const t of tasks) {
+    const b = action(t.goal, () => load(t.id), "taskitem" + (t.id === taskId ? " active" : ""));
+    b.append(el("small", states[t.state] || t.state));
+    $("tasks").append(b);
+  }
+  if (!tasks.length) $("tasks").append(el("p", "Пока нет задач"));
+}
 let scale=1, tx=0, ty=0, drag=null, hit=-1;
 const W=164,H=58,COL=220,ROW=100;
 function el(tag, text, cls) {
@@ -47,13 +59,16 @@ async function load(id="", focus="", systems=false) {
     selected=byId.has(focus)?focus:id?"task/"+id:systems?"core":"owner";
     $("message").textContent="";
     $("overview").classList.toggle("active",!id&&!systems); $("systems").classList.toggle("active",systems);
-    $("taskcount").textContent=all.tasks.length;
-    $("tasks").replaceChildren();
-    for(const t of all.tasks){
-      const b=action(t.goal,()=>load(t.id),"taskitem"+(t.id===id?" active":""));
-      b.append(el("small",states[t.state]||t.state));$("tasks").append(b);
+    const filter = $("projectFilter"), chosen = filter.value;
+    filter.replaceChildren(new Option("Все проекты", ""));
+    const taskProject = $("taskform").elements.project;
+    taskProject.replaceChildren(new Option("Без проекта", ""));
+    for (const project of all.projects) {
+      filter.add(new Option(project.name, project.id));
+      taskProject.add(new Option(project.name, project.id));
     }
-    if(!all.tasks.length)$("tasks").append(el("p","Пока нет задач"));
+    filter.value = all.projects.some(p => p.id === chosen) ? chosen : "";
+    renderTasks();
     $("gtitle").textContent=id?"Граф задачи":systems?"Архитектура":"Организация";
     $("counts").textContent=data.nodes.length+" узлов · "+data.edges.length+" связей";
     $("kind").replaceChildren(new Option("Все типы",""));
@@ -90,7 +105,7 @@ function draw(){
   }
   for(const n of data.nodes){
     const p=points.get(n.id);
-    const cat=["ceo","specialist","auditor"].includes(n.kind)?"role":["task","artifact","position","event","audit"].includes(n.kind)?"work":"";
+    const cat=["ceo","specialist","auditor"].includes(n.kind)?"role":["task","artifact","position","event","audit","job"].includes(n.kind)?"work":"";
     const group=svg("g",{transform:"translate("+p.x+" "+p.y+")",class:"node "+cat+(n.id===selected?" selected":"")+(!matches(n)?" faded":""),tabindex:0,role:"button","aria-label":types[n.kind]+": "+n.title},scene);
     svg("title",{},group).textContent=n.title;
     svg("rect",{width:W,height:H,rx:8},group);
@@ -139,6 +154,17 @@ function inspect(){
   box.tabIndex=-1;
   box.append(el("h2",n.title),el("span",types[n.kind],"tag"));
   if(n.kind==="task"&&!taskId)box.append(action("Открыть граф задачи →",()=>load(n.data.id),"related"));
+  if(n.kind==="task"&&taskId&&!n.data.active_work&&["queued","revision"].includes(n.data.state)){
+    box.append(action("Поставить текстовый результат в очередь",async()=>{
+      await api("/api/task/"+taskId+"/enqueue",{});await load(taskId);
+    },"related"));
+  }
+  if(n.kind==="job"&&["queued","running"].includes(n.data.status)){
+    box.append(action("Остановить задание",async()=>{
+      if(!window.confirm(n.data.status==="running"?"Запрос модели мог уже уйти. Прекратить приём его результата?":"Убрать задание из очереди?"))return;
+      await api("/api/job/"+n.data.id+"/abandon",{});await load(taskId,n.id);
+    },"related"));
+  }
   if(n.kind==="task"&&taskId&&n.data.state==="awaiting_owner"){
     box.append(action("Принять результат",async()=>{
       if(!confirm("Принять проверенный аудитором результат и завершить задачу?"))return;
@@ -169,12 +195,33 @@ function filter(){if(!data)return;hit=-1;draw();const count=data.nodes.filter(ma
 $("search").oninput=filter;$("kind").onchange=filter;
 $("next").onclick=()=>{const found=data?.nodes.filter(matches)||[];if(found.length){hit=(hit+1)%found.length;select(found[hit].id,true);}};
 $("search").onkeydown=e=>{if(e.key==="Enter")$("next").click();};
-$("create").onclick=()=>{$("formerror").textContent="";$("newtask").showModal();$("taskform").elements.goal.focus();};
+$("create").onclick=()=>{$("formerror").textContent="";$("taskform").elements.project.value=$("projectFilter").value;$("newtask").showModal();$("taskform").elements.goal.focus();};
 $("cancel").onclick=()=>$("newtask").close();
 $("taskform").onsubmit=async e=>{
   e.preventDefault();const form=e.currentTarget,button=form.querySelector("[type=submit]");button.disabled=true;
   try{const t=await api("/api/tasks",Object.fromEntries(new FormData(form)));form.reset();$("newtask").close();await load(t.id);}
   catch(err){$("formerror").textContent=err.message;}finally{button.disabled=false;}
+};
+$("projectFilter").onchange = () => { if (office) renderTasks(); };
+$("createProject").onclick = () => { $("projecterror").textContent = ""; $("projectDialog").showModal(); };
+$("projectCancel").onclick = () => $("projectDialog").close();
+$("projectform").onsubmit = async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector("[type=submit]");
+  submit.disabled = true;
+  try {
+    const project = await api("/api/projects", Object.fromEntries(new FormData(form)));
+    form.reset();
+    $("projectDialog").close();
+    await load();
+    $("projectFilter").value = project.id;
+    renderTasks();
+  } catch (error) {
+    $("projecterror").textContent = error.message;
+  } finally {
+    submit.disabled = false;
+  }
 };
 new ResizeObserver(()=>fit()).observe($("graph"));
 let registry;
