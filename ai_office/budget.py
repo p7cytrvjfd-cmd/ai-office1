@@ -101,11 +101,22 @@ class BudgetLedger:
                 raise BudgetError("Paid specialist jobs require a project")
             project = project["id"]
             # Bind to the currently running specialist claim, not an agent-supplied project.
-            job = self.db.execute("""
-                SELECT task_id,status FROM work_jobs WHERE id=?
+            job = None
+            if self.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='work_jobs'").fetchone():
+                job = self.db.execute("SELECT task_id,status FROM work_jobs WHERE id=?",(attempt,)).fetchone()
+            hypothesis = self.db.execute("""
+                SELECT source_task,project_id,state,provider,model FROM hypothesis_runs WHERE id=?
             """,(attempt,)).fetchone()
-            if not job or job["task_id"] != task or job["status"] != "running":
-                raise BudgetError("Active specialist claim required")
+            if job:
+                if job["task_id"] != task or job["status"] != "running" or hypothesis:
+                    raise BudgetError("Active specialist claim required")
+            elif not hypothesis or (hypothesis["source_task"],hypothesis["project_id"],hypothesis["state"],
+                                   hypothesis["provider"],hypothesis["model"]) != (task,project,"running",provider,model):
+                raise BudgetError("Active specialist or hypothesis claim required")
+            else:
+                from .research_scheduler import busy
+                if busy(self.db,ignore_hypothesis=attempt):
+                    raise BudgetError("Production or unresolved work takes priority")
             policy = self.db.execute("SELECT * FROM project_budgets WHERE project_id=?",(project,)).fetchone()
             if not policy:
                 raise BudgetError("Owner has not configured a project budget")

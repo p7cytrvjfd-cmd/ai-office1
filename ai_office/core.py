@@ -15,6 +15,7 @@ from .experiment import initialize as initialize_experiments
 from .research import initialize as initialize_research
 from .research_scheduler import initialize as initialize_research_scheduler
 from .competency import initialize as initialize_competency
+from .hypothesis import initialize as initialize_hypotheses
 
 
 @dataclass(frozen=True)
@@ -83,6 +84,7 @@ class CompanyOS:
         initialize_research(self.db)
         initialize_research_scheduler(self.db)
         initialize_competency(self.db)
+        initialize_hypotheses(self.db)
 
     @contextmanager
     def _transaction(self):

@@ -109,3 +109,6 @@ Added disabled-by-default per-project scheduling policies, conservative global p
 
 ## Competency Engine checkpoint
 Added owner-configured skill/protocol targets, current-version evidence assessment with report reproduction where supported, unknown/critical/gap/met states, deduplicated targeted research leads, CLI and authenticated local portal endpoint. Five regression tests authored, not executed. No general intelligence scores, CEO profile aggregation, actual training, model provenance or paid calls. See docs/competency-engine.md.
+
+## Hypothesis Generator checkpoint
+Added bounded model-assisted practice proposals from scoped failure leads, preview and frozen request provenance, shared project budget reservation, one attempt per lead, explicit conversion to inactive skill candidate, rejection and recovery. Seven tests authored, not run. No real inference, automatic competency-gap routing, separate research budget or paid experiment acquisition. See docs/hypothesis-engine.md.

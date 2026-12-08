@@ -21,3 +21,6 @@ The foreground loop is finite and exits on disabled state or Ctrl-C. It is not i
 
 ## Competency-driven leads
 After recorded failure leads, the scheduler can now create a deduplicated competency-gap lead from an explicitly configured target and intact current-version trial reports. See [competency-engine.md](competency-engine.md). No paid training is launched.
+
+## Model-assisted proposals
+See [hypothesis-engine.md](hypothesis-engine.md): a pending failure lead can be explicitly sent to a budgeted hypothesis generator. The scheduler does not invoke the paid generator itself.
