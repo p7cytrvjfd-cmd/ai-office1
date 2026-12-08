@@ -85,3 +85,6 @@ Added optional scene tasks per existing preproduction item, strict JSON generati
 
 ## Budget Controller checkpoint
 Added persistent project budget policies, active-job-bound reservations, cost settlement, uncertain-charge blocking, owner reconciliation, status CLI and eight regression tests. Specialist worker CLI now uses the ledger by default and denies provider calls without a configured project budget. No live provider calls. Full suite and new regressions not executed in this connector session (container cannot resolve GitHub). Other paid entry points are not yet covered; no hard provider-account spending guarantee. See docs/budget.md.
+
+## Management Engine checkpoint
+Added opt-in project delegation, fixed CEO/COO/Head/Lead profiles for development and design, direct-report grants, ancestor task quotas and revocation, atomic managed assignment/enqueue, CLI status and management audit events. CompanyOS checks managed authority; existing legacy CEO rules remain outside managed projects. Overview exposes grant data and task graphs distinguish manager actors. Seven regression tests authored, not executed in connector session: local git ls-remote fails DNS resolution. No new runtime employees, manager inference, Media Production hierarchy, UI controls or paid calls. See docs/management.md.

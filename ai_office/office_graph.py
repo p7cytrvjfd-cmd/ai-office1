@@ -2,6 +2,7 @@
 import json
 
 from .core import EMPLOYEES
+from .management import MANAGERS, REPORTS_TO
 
 
 OFFICES = {"development": "Разработка", "design": "Дизайн", "governance": "Независимый аудит"}
@@ -60,7 +61,12 @@ def overview(company):
     for task in tasks:
         key = g.node("task/" + task["id"], task["goal"], "task", 4, task)
         g.edge(task["assignee"], key, "исполняет")
-    return {**g.result(), "tasks": tasks, "projects": projects, "architecture": architecture()}
+    grants = [dict(row) for row in company.db.execute("""
+        SELECT project_id,manager,granted_by,task_limit,used,active FROM management_grants
+        ORDER BY project_id,manager
+    """)]
+    return {**g.result(), "tasks": tasks, "projects": projects, "architecture": architecture(),
+            "management_grants": grants}
 
 
 def architecture():
@@ -128,9 +134,10 @@ def task_graph(company, task_id):
     def actor_node(actor):
         if actor not in actors:
             person = EMPLOYEES.get(actor)
+            manager = actor in MANAGERS
             system = actor == "browser-runner"
             actors[actor] = g.node("actor/" + actor, "Браузерные проверки" if system else NAMES.get(actor, actor),
-                                   person.role if person else ("system" if system else "owner"), 0, {"ID": actor})
+                                   person.role if person else ("manager" if manager else "system" if system else "owner"), 0, {"ID": actor})
         return actors[actor]
 
     g.edge(actor_node(task["assignee"]), root, "исполняет")

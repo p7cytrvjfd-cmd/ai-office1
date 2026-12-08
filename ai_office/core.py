@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from uuid import uuid4
 
 from .browser_checks import planned, recorded
+from .management import initialize as initialize_management, authorize_assignment
 
 
 @dataclass(frozen=True)
@@ -69,6 +70,7 @@ class CompanyOS:
                 project_id TEXT NOT NULL REFERENCES projects(id)
             );
         """)
+        initialize_management(self.db)
 
     @contextmanager
     def _transaction(self):
@@ -120,16 +122,12 @@ class CompanyOS:
         employee = EMPLOYEES.get(assignee)
         if employee is None or employee.role != "specialist":
             raise ValueError("Task must be assigned to a registered specialist")
-        if actor != "owner" and not (
-            actor in EMPLOYEES and EMPLOYEES[actor].role == "ceo"
-            and EMPLOYEES[actor].office == employee.office
-        ):
-            raise PermissionError("Only owner or the assignee's CEO may assign")
-        if not goal.strip():
+        if not isinstance(goal, str) or not goal.strip():
             raise ValueError("Goal is required")
         task_id = uuid4().hex
         if project_id is not None and not self.db.execute("SELECT 1 FROM projects WHERE id=?", (project_id,)).fetchone():
             raise ValueError("Unknown project")
+        authorize_assignment(self.db, project_id, actor, assignee, require_artifact)
         self.db.execute(
             "INSERT INTO tasks(id,goal,assignee,state) VALUES(?,?,?,?)",
             (task_id, goal, assignee, "queued"),
