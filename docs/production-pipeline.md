@@ -11,3 +11,6 @@ This slice does not yet create a whole batch from a brief, expose dependency con
 `python -m ai_office.batch --db office.db status --batch BATCH_ID`
 
 Use an existing owner-created project. The owner request creates three tasks per item (concept, script, technical storyboard), using existing designer/engineer identities. All edges, jobs and events are committed atomically. A repeated request key with the same input returns the original batch; different inputs reject. Independent items do not depend on one another. Workers use the existing run-one CLI and require explicit provider-call permission; the compiler itself never calls a provider. Auditor and owner must approve every intermediate stage; revisions use the existing queue re-enqueue operation. A storyboard is not an MP4. No uniqueness guarantee between concepts, no automatic budget reservation, no portal integration, no render adapter yet.
+
+## Native render pilot
+See [native-render.md](native-render.md) for the explicitly invoked local adapter. It is not yet a batch stage or integrated render worker.

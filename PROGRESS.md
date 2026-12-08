@@ -73,3 +73,6 @@ Added owner-authorized same-project task dependencies, cycle rejection, start-ti
 
 ## ORDO batch preproduction checkpoint
 Added atomic, idempotent creation of up to 100 independent concept/script/storyboard chains using existing specialist roles, artifact requirements and job queue. Added readout CLI and five regression tests. Refactored task creation, dependency creation and enqueue into transaction-internal helpers while retaining public transaction wrappers. Added public-safe creative baseline (not the media archive). New and prior pipeline tests are not executed in this session because container DNS cannot reach GitHub. No model calls or rendering performed. No automatic approvals, budget reservations, dedicated media staff or portal controls yet.
+
+## Native render pilot
+Added bounded JSON scene validation, fixed Blender 4.x script, explicit local CLI, example scene, and FFprobe output contract. Four isolated tests passed in the local development copy (including a real FFmpeg fixture); Python compilation passed. Blender unavailable; actual 3D render unverified. Entire repository regression suite not executed. No model calls, paid rendering, automatic batch stage, external artifact store or sandbox integration. See docs/native-render.md.

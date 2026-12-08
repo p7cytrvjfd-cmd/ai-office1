@@ -34,3 +34,5 @@ Status terms: accepted direction, provisional, candidate. Record future decision
 
 - ADR-024 — provisional: compile 1–100 independent video preproduction chains into the existing project/task/queue tables in one transaction. A project-scoped request key makes create idempotent. Use existing specialist roles; do not pretend media staff or render engines exist. Keep human approval per stage until safe delegation and budgets are implemented.
 - ADR-025 — accepted creative direction: product name ORDO, monochrome computational minimalism, real-data graph, preserve approved v0.1 melodic placement. See docs/ORDO_CREATIVE_CONTEXT.md. Raw creative assets stay outside this public repository.
+
+- ADR-026 — provisional: use a declarative primitive scene schema with a fixed trusted Blender script and explicit local operator invocation. No arbitrary generated scripts. Probe output and record digests before integrating with production queues. A temporary workspace is not a security sandbox. Render limits and preview settings are provisional.
