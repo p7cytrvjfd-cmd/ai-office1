@@ -62,6 +62,8 @@ class JobQueue:
                 if task["state"] != job["previous_state"] or task["evidence"] != job["previous_evidence"]:
                     self._stop(job, "stale")
                     continue
+                if not self.company.dependencies_ready(task["id"]):
+                    continue
                 revision = task["evidence"] if task["state"] == "revision" else None
                 self.company._start(actor, task["id"], revision)
                 self.db.execute("UPDATE work_jobs SET status='running' WHERE id=?", (job["id"],))

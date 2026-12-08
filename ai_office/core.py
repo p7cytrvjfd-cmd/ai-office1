@@ -59,6 +59,11 @@ class CompanyOS:
             CREATE TABLE IF NOT EXISTS projects (
                 id TEXT PRIMARY KEY, name TEXT NOT NULL, brief TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS task_dependencies (
+                task_id TEXT NOT NULL REFERENCES tasks(id),
+                prerequisite TEXT NOT NULL REFERENCES tasks(id),
+                PRIMARY KEY(task_id, prerequisite), CHECK(task_id != prerequisite)
+            );
             CREATE TABLE IF NOT EXISTS project_tasks (
                 task_id TEXT PRIMARY KEY REFERENCES tasks(id),
                 project_id TEXT NOT NULL REFERENCES projects(id)
@@ -134,6 +139,58 @@ class CompanyOS:
             })
         return task_id
 
+    def add_dependency(self, actor: str, task_id: str, prerequisite: str):
+        """Owner-approved edge in a project DAG, before downstream execution."""
+        if actor != "owner":
+            raise PermissionError("Owner required to authorize artifact handoff")
+        with self._transaction():
+            task, parent = self.task(task_id), self.task(prerequisite)
+            project = self.task_project(task_id)
+            if not project or project != self.task_project(prerequisite):
+                raise ValueError("Dependencies must belong to the same project")
+            if task["state"] != "queued" or task["evidence"] is not None:
+                raise ValueError("Dependencies must be declared before execution")
+            self._check_work_owns_task(task_id)
+            if not self._requires_artifact(prerequisite):
+                raise ValueError("Prerequisite must require managed evidence")
+            cycle = self.db.execute("""
+                WITH RECURSIVE ancestors(id) AS (
+                    SELECT ? UNION
+                    SELECT d.prerequisite FROM task_dependencies d
+                    JOIN ancestors a ON d.task_id=a.id
+                ) SELECT 1 FROM ancestors WHERE id=?
+            """, (prerequisite, task_id)).fetchone()
+            if cycle:
+                raise ValueError("Dependency would create a cycle")
+            cursor = self.db.execute(
+                "INSERT OR IGNORE INTO task_dependencies VALUES(?,?)", (task_id, prerequisite))
+            if cursor.rowcount:
+                self._event(task_id, actor, "dependency.added", {"prerequisite": prerequisite})
+
+    def dependency_inputs(self, actor: str, task_id: str) -> list[dict]:
+        """Expose only explicitly approved, intact prerequisite versions to assignee."""
+        task = self.task(task_id)
+        if actor not in ("owner", "auditor", task["assignee"]):
+            raise PermissionError("No access to dependency inputs")
+        inputs = []
+        for row in self.db.execute("""
+            SELECT t.id,t.goal,t.state,t.evidence FROM task_dependencies d
+            JOIN tasks t ON t.id=d.prerequisite WHERE d.task_id=? ORDER BY t.id
+        """, (task_id,)):
+            if row["state"] != "completed":
+                raise ValueError("Prerequisite must be approved before execution")
+            artifact = self._verified_artifact(row["id"], row["evidence"])
+            inputs.append({"task": row["id"], "goal": row["goal"],
+                           "submission": row["evidence"], "sha256": artifact["digest"],
+                           "content": artifact["content"]})
+        return inputs
+
+    def dependencies_ready(self, task_id: str) -> bool:
+        return not self.db.execute("""
+            SELECT 1 FROM task_dependencies d JOIN tasks t ON t.id=d.prerequisite
+            WHERE d.task_id=? AND t.state!='completed' LIMIT 1
+        """, (task_id,)).fetchone()
+
     def start(self, actor: str, task_id: str, *, revision_of: str | None = None):
         with self._transaction():
             self._check_work_owns_task(task_id)
@@ -151,6 +208,7 @@ class CompanyOS:
             raise PermissionError("Only assignee may start")
         if task["state"] not in ("queued", "revision"):
             raise ValueError("Task is not ready")
+        self.dependency_inputs(actor, task_id)
         if revision_of is not None and (task["state"] != "revision" or task["evidence"] != revision_of):
             raise ValueError("The selected submission must be the current revision")
         self.db.execute("UPDATE tasks SET state='running' WHERE id=?", (task_id,))
