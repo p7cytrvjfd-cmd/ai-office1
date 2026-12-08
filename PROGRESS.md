@@ -112,3 +112,6 @@ Added owner-configured skill/protocol targets, current-version evidence assessme
 
 ## Hypothesis Generator checkpoint
 Added bounded model-assisted practice proposals from scoped failure leads, preview and frozen request provenance, shared project budget reservation, one attempt per lead, explicit conversion to inactive skill candidate, rejection and recovery. Seven tests authored, not run. No real inference, automatic competency-gap routing, separate research budget or paid experiment acquisition. See docs/hypothesis-engine.md.
+
+## Paired experiment acquisition checkpoint
+Added owner-authorized scene response acquisition, durable per-call evidence and shared project/trial reservation checks, stopped-run fencing, no replay, automatic report submission and acquisition verification at promotion. Six fixture integration tests authored. Prior GitHub Actions run 48170650371: 136 discovered, 133 passed, 3 skipped. No paid inference in this iteration. See docs/experiment-runner.md.

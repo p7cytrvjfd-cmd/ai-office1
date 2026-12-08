@@ -107,7 +107,24 @@ class BudgetLedger:
             hypothesis = self.db.execute("""
                 SELECT source_task,project_id,state,provider,model FROM hypothesis_runs WHERE id=?
             """,(attempt,)).fetchone()
-            if job:
+            acquisition = self.db.execute("""
+                SELECT a.*,c.state AS call_state FROM acquisition_calls c
+                JOIN acquisition_runs a ON a.id=c.run_id WHERE c.id=?
+            """,(attempt,)).fetchone()
+            if acquisition:
+                if job or hypothesis or (acquisition["source_task"],acquisition["project_id"],acquisition["state"],
+                        acquisition["call_state"],acquisition["provider"],acquisition["model"]) != (
+                            task,project,"running","running",provider,model):
+                    raise BudgetError("Active acquisition claim required")
+                from .research_scheduler import busy
+                if busy(self.db,ignore_acquisition=acquisition["id"]):
+                    raise BudgetError("Production or unresolved work takes priority")
+                research = self.db.execute("SELECT enabled FROM research_policies WHERE project_id=?",(project,)).fetchone()
+                if not research or not research["enabled"]:
+                    raise BudgetError("Research disabled")
+                from .experiment_runner import _context
+                _,trial_plan,_ = _context(self.company,acquisition,require_current=True)
+            elif job:
                 if job["task_id"] != task or job["status"] != "running" or hypothesis:
                     raise BudgetError("Active specialist claim required")
             elif not hypothesis or (hypothesis["source_task"],hypothesis["project_id"],hypothesis["state"],
@@ -126,6 +143,13 @@ class BudgetLedger:
             if totals["unresolved"]:
                 raise BudgetError("Unresolved provider call; reconcile before continuing")
             amount = policy["reserve_micros"]
+            if acquisition:
+                trial_spent = self.db.execute("""
+                    SELECT coalesce(sum(r.charged_micros),0) FROM inference_reservations r
+                    JOIN acquisition_calls c ON c.id=r.attempt_id WHERE c.run_id=? AND r.state='settled'
+                """,(acquisition["id"],)).fetchone()[0]
+                if trial_spent + amount > trial_plan["max_total_micros"]:
+                    raise BudgetError("Experiment budget exhausted")
             if totals["spent"] + amount > policy["limit_micros"]:
                 raise BudgetError("Project budget exhausted")
             self.db.execute("""

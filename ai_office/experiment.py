@@ -21,33 +21,45 @@ def initialize(db):
 
 
 def submit(company, actor, trial_id, cases, responses):
-    if actor != "owner":
-        raise PermissionError("Owner must authorize experiment")
-    registry = SkillRegistry(company)
     with company._transaction():
-        row, plan = registry._trial(trial_id)
-        skill = registry._skill(row["skill_id"])
-        if skill["generation"] != row["generation"] or skill["active_version"] != row["baseline"]:
-            raise ValueError("Trial is stale")
-        if row["report_submission"] is not None or company.db.execute(
-                "SELECT 1 FROM scene_experiments WHERE trial_id=?", (trial_id,)).fetchone():
-            raise ValueError("Experiment already submitted")
-        if skill["specialist"] != "engineer":
-            raise ValueError("Scene contract benchmark is limited to engineering")
-        result = run_pairs(plan, cases, responses)
-        evidence = canonical(result)
-        if len(evidence.encode()) > 900000:
-            raise ValueError("Experiment evidence exceeds local limit")
-        task = company._create_task("owner", "Offline scene benchmark report", skill["specialist"],
-                                    require_artifact=True, project_id=skill["project_id"])
-        company._start(skill["specialist"], task)
-        submission = company._store_artifact(skill["specialist"], task, canonical(result["report"]).encode())
-        company.db.execute("INSERT INTO scene_experiments VALUES(?,?,?,?,?)",
-                           (trial_id, task, submission, evidence, digest(result)))
-        company._event(task, "owner", "experiment.measured",
-                       {"trial": trial_id, "submission": submission, "evidence_sha256": digest(result),
-                        "origin": result["origin"]})
-        return {"task": task, "submission": submission, "trial": trial_id, **result["outcome"]}
+        return _submit(company,actor,trial_id,cases,responses)
+
+
+def _submit(company,actor,trial_id,cases,responses,*,acquired=False):
+    if actor!="owner":
+        raise PermissionError("Owner must authorize experiment")
+    registry=SkillRegistry(company)
+    acquisition=company.db.execute("SELECT state FROM acquisition_runs WHERE trial_id=?",(trial_id,)).fetchone()
+    if acquisition and (not acquired or acquisition["state"]!="completed"):
+        raise ValueError("Acquisition trial cannot use operator-supplied replacement responses")
+    if acquired and not acquisition:
+        raise ValueError("Acquisition evidence required")
+    row, plan = registry._trial(trial_id)
+    skill = registry._skill(row["skill_id"])
+    if skill["generation"] != row["generation"] or skill["active_version"] != row["baseline"]:
+        raise ValueError("Trial is stale")
+    if row["report_submission"] is not None or company.db.execute(
+            "SELECT 1 FROM scene_experiments WHERE trial_id=?", (trial_id,)).fetchone():
+        raise ValueError("Experiment already submitted")
+    if skill["specialist"] != "engineer":
+        raise ValueError("Scene contract benchmark is limited to engineering")
+    result = run_pairs(plan, cases, responses)
+    if acquired:
+        from .experiment_runner import verify_acquisition
+        verify_acquisition(company,trial_id,result)
+    evidence = canonical(result)
+    if len(evidence.encode()) > 900000:
+        raise ValueError("Experiment evidence exceeds local limit")
+    task = company._create_task("owner", "Offline scene benchmark report", skill["specialist"],
+                                require_artifact=True, project_id=skill["project_id"])
+    company._start(skill["specialist"], task)
+    submission = company._store_artifact(skill["specialist"], task, canonical(result["report"]).encode())
+    company.db.execute("INSERT INTO scene_experiments VALUES(?,?,?,?,?)",
+                       (trial_id, task, submission, evidence, digest(result)))
+    company._event(task, "owner", "experiment.measured",
+                   {"trial": trial_id, "submission": submission, "evidence_sha256": digest(result),
+                    "origin": result["origin"]})
+    return {"task": task, "submission": submission, "trial": trial_id, **result["outcome"]}
 
 
 def verify(company, trial_id, task, submission, report):
@@ -65,6 +77,8 @@ def verify(company, trial_id, task, submission, report):
         for side in ("baseline", "challenger")} for entry in result["evidence"]}
     if run_pairs(plan, cases, pairs) != result:
         raise ValueError("Experiment cannot be reproduced")
+    from .experiment_runner import verify_acquisition
+    verify_acquisition(company,trial_id,result)
     return result
 
 

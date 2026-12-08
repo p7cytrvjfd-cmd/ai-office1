@@ -37,7 +37,7 @@ def _has_table(db,name):
     return db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",(name,)).fetchone() is not None
 
 
-def busy(db, *, ignore_hypothesis=None):
+def busy(db, *, ignore_hypothesis=None, ignore_acquisition=None):
     """Conservative global admission check; not a preemptive resource lock."""
     if db.execute("SELECT 1 FROM tasks WHERE state IN ('queued','running','revision') LIMIT 1").fetchone():
         return "production_tasks"
@@ -52,6 +52,10 @@ def busy(db, *, ignore_hypothesis=None):
             "SELECT 1 FROM hypothesis_runs WHERE state='running' AND id IS NOT ? LIMIT 1",
             (ignore_hypothesis,)).fetchone():
         return "hypothesis_in_progress"
+    if _has_table(db,"acquisition_runs") and db.execute(
+            "SELECT 1 FROM acquisition_runs WHERE state='running' AND id IS NOT ? LIMIT 1",
+            (ignore_acquisition,)).fetchone():
+        return "acquisition_in_progress"
     return None
 
 
