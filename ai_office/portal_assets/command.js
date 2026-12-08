@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id);
 const token=location.hash.slice(1)||sessionStorage.getItem("office.session")||"";
 if(location.hash){sessionStorage.setItem("office.session",token);history.replaceState(null,"",location.pathname);}
-const titles={overview:"Command Center",knowledge:"Knowledge Graph",competency:"Competency",learning:"Evolution Lab",research:"Research Intelligence",models:"Model Routing",communication:"Employee Communication",social:"Media Intelligence",video:"Video Understanding",audio:"Audio & Speech",patterns:"Viral Pattern Engine"};
+const titles={overview:"Command Center",knowledge:"Knowledge Graph",competency:"Competency",learning:"Evolution Lab",research:"Research Intelligence",models:"Model Routing",communication:"Employee Communication",social:"Media Intelligence",video:"Video Understanding",audio:"Audio & Speech",patterns:"Viral Pattern Engine",creative:"Creative Intelligence"};
 let view="overview",snapshot=null,serial=0,focus="",query="";
 function el(tag,text,cls){const x=document.createElement(tag);if(text!==undefined)x.textContent=String(text);if(cls)x.className=cls;return x;}
 async function api(path,body){const opts={headers:{Authorization:"Bearer "+token},cache:"no-store"};if(body!==undefined){opts.method="POST";opts.headers["Content-Type"]="application/json";opts.body=JSON.stringify(body);}const res=await fetch(path,opts);if(!res.ok)throw Error("Операция отклонена: HTTP "+res.status+" — обновите данные.");return res.json();}
@@ -186,7 +186,20 @@ const detail=el("details");detail.append(el("summary","Состав выборк
 table(detail,["Ролик","Рост / ч","Признаки","SHA-256 наблюдений и измерений"],g.rows.map(r=>[r.item_key,r.growth_per_hour,JSON.stringify(r.features),JSON.stringify(r.evidence)]));row.append(detail);box.append(row);}
 if(!source.cohorts.length)box.append(el("p","Недостаточно подходящих измерений.","empty"));
 }}
-const views={overview,knowledge:graph,competency,learning,research,models,communication,social,video,audio,patterns};
+function creative(s){
+const d=s.creative_intelligence,summary=panel("Creative Intelligence / Original content pilots");
+summary.append(el("p","Черновик фиксирует гипотезу и бренд-бриф. Запуск через CLI требует точный SHA-256 и подтверждение владельца. Один общий концепт, две версии сценария и две раскадровки. Это предпроизводство, не готовые ролики.","muted"));
+if(!d.campaigns.length)summary.append(el("p","Нет творческих кампаний. Используйте creative_intelligence draft с выбранным SHA-256 выборки из Viral Patterns.","empty"));
+for(const c of d.campaigns){
+const box=panel("Campaign / "+c.id);
+box.append(fields({"Статус":c.state,"SHA-256 плана":c.plan_sha256}));
+if(!c.plan){box.append(el("p","Нарушена целостность плана","empty"));continue;}
+const p=c.plan;
+box.append(el("h3","Бренд-бриф"),fields(p.brand),el("h3","Гипотеза"),fields({"Признак":p.comparison.label,"Медиана с признаком":p.comparison.yes_median,"Медиана без признака":p.comparison.no_median,"Статус":p.status,"SHA-256 выборки":p.cohort_sha256}),el("h3","Варианты"),fields(p.variants),el("h3","План измерения"),fields(p.measurement));
+if(c.stages.length)table(box,["Этап","Исполнитель","Статус","Task ID"],c.stages.map(t=>[t.stage,t.assignee,t.state,t.task_id]));
+else box.append(el("p","Ожидает подтверждения владельца. Задачи ещё не созданы.","muted"));
+}}
+const views={overview,knowledge:graph,competency,learning,research,models,communication,social,video,audio,patterns,creative};
 function render(){ $("heading").textContent=titles[view];$("sectionCode").textContent="ORDO / "+view.toUpperCase();$("content").replaceChildren();if(snapshot)views[view](snapshot);else $("content").append(el("p","Выберите проект для просмотра реальных данных.","empty"));}
 async function refresh(){const id=$("project").value,n=++serial;snapshot=null;focus="";query="";render();if(!id){$("status").textContent="Проект не выбран";return;}$("status").textContent="Загрузка снимка базы…";try{const s=await api("/api/command/"+encodeURIComponent(id));if(n!==serial)return;snapshot=s;$("status").textContent=s.project.name+" · Снимок получен "+new Date().toLocaleTimeString();render();}catch(e){if(n===serial){$("status").textContent=e.message;render();}}}
 $("tabs").addEventListener("click",e=>{const b=e.target.closest("button[data-view]");if(!b)return;view=b.dataset.view;for(const t of $("tabs").querySelectorAll("button"))t.removeAttribute("aria-current");b.setAttribute("aria-current","page");render();});

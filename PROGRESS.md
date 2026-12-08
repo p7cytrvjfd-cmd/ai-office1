@@ -148,3 +148,6 @@ Added 100 ms audio energy timeline, quiet runs and energy-rise candidates, match
 
 ## Viral Pattern Engine checkpoint
 Added source-local full measured cohort comparisons, age/interval bands, duplicate and stale evidence exclusion, four fixed video/audio features, minimum known sample counts, median differences and unvalidated original-content test proposals. Command Center 11 exposes evidence rows and hashes. Six fixture tests authored. Prior CI 48182143755: 198 discovered, 193 passed, 5 skipped. No causal inference, real social data, paid calls or persisted frozen pattern studies yet. See docs/viral-patterns.md.
+
+## Creative Intelligence checkpoint
+Added explicit brand brief, frozen aggregate research plan with cohort hash, exact owner approval and revalidation, atomic five-task original paired preproduction DAG, lifecycle purge and Command Center 12. Six fixture tests authored. Prior CI 48183638851: 204 discovered, 199 passed, 5 skipped. No paid calls, actual creative outputs, render, publication or performance evaluation yet. See docs/creative-intelligence.md.
