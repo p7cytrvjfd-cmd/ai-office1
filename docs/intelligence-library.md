@@ -35,3 +35,7 @@
 3. Для CEO Academy испытать GEPA после появления измеренной базовой линии. Сохранить исходные инструкции, выполнить задачи, разобрать ошибки, сформировать кандидатную версию и сравнить её на отложенном наборе при одинаковом бюджете. Сохранить обе версии и решение владельца о принятии или откате.
 
 Перед переносом внешних материалов фиксируются точный компонент и ревизия, условия лицензии конкретных файлов, требуемые инструменты и доступ, совместимость и результат изолированного испытания. Приоритет в реестре сам по себе не даёт разрешения на установку, платные вызовы или изменение рабочей конфигурации.
+
+## Implemented integrations
+
+GEPA 0.1.4 runs as a Python dependency in the opt-in CEO Academy. Superpowers verification-before-completion and Anthropic webapp-testing supply bounded text practices in the engineering and design CEO contexts respectively. These three entries carry an integration label in the portal. Other entries remain research candidates. See the Academy commands in README.md.

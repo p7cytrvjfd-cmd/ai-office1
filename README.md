@@ -92,3 +92,15 @@ In the owner portal, open «Библиотека» for the 35 research candidate
 
 The council, advisory audit and paired evaluation CLIs accept `--provider openrouter`. Set OPENROUTER_API_KEY in the process environment and pass explicit OpenRouter model IDs. The default provider remains OpenAI. The router adapter uses its own credential, a fixed HTTPS origin, explicit token limits and disabled fallback routing. Send only material approved for the selected provider. The paired evaluation may make eight requests on a fresh database. Check provider prices and quotas before authorizing a run.
 For a model supporting constrained JSON generation, pass --structured-output to evaluate run. The live GPT-4.1 / Claude Sonnet 4.6 pair and its observed limitations are recorded in PROGRESS.md.
+
+## CEO Academy with GEPA
+
+Install the optional optimizer in a project virtual environment with `python -m pip install -r requirements-academy.txt`. The portal and council work without this package. A local operator can start a paid experiment on the same database that the portal uses:
+
+```sh
+python -m ai_office.academy --db office.db train --actor dev-ceo --budget-usd 0.20 --allow-provider-calls
+```
+
+GEPA 0.1.4 proposes one revision to the selected CEO practice. Training and reflection use the gateway and GPT-4.1 mini. Two separate holdout cases compare it with the current practice via the council's initial-position request builder and validator. The database records per-request reservations and reported costs; the limit applies to one run. The report becomes a versioned evidence artifact. A candidate must be selected by GEPA, improve at least one holdout without a regression, pass independent artifact review and receive owner approval. Then the owner can run `python -m ai_office.academy --db office.db activate --task TASK_ID`. New brief-enabled meetings snapshot the active version. Restore the built-in practice with `python -m ai_office.academy --db office.db rollback --actor dev-ceo`. An interrupted experiment retains its ledger; starting train again authorizes a separate run.
+
+The brief-enabled development role includes an adaptation of Superpowers verification-before-completion. The design role includes an adaptation of Anthropic webapp-testing. Source revisions travel with the frozen context. These text practices confer no shell or browser permissions. License notices are included in ai_office/intelligence_library.

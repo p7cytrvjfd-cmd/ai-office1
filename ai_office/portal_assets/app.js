@@ -195,7 +195,9 @@ function renderLibrary() {
     link.rel = "noopener noreferrer";
     const labels = source.groups.map(i => registry.groups[i]);
     if (source.rank) labels.push("Приоритет №" + source.rank + " · " + source.priority + "/100");
-    entry.append(link, el("p", source.pilot), el("small", labels.join(" · ")));
+    entry.append(link);
+    if (source.integration) entry.append(el("p", source.integration));
+    entry.append(el("p", source.pilot), el("small", labels.join(" · ")));
     $("libraryList").append(entry);
   }
 }

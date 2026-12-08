@@ -24,3 +24,4 @@ Status terms: accepted direction, provisional, candidate. Record future decision
 
 - ADR-016 — keep third-party research candidates separate from bundled, versioned employee practices. Freeze the exact role-scoped practice before inference and expose its provenance in the graph. Evaluate each third-party adoption on a reproducible task.
 - ADR-017 — add explicit OpenRouter routing for the council, advisory audit and evaluation through its Chat Completions endpoint. Use a separate environment credential and fixed origin; preserve the prior OpenAI default.
+ - ADR-018 — Evaluate GEPA-generated role text in an isolated, capped run. Preserve source revisions of adapted practices, measure on separate holdouts, require independent artifact review and explicit owner activation, and preserve immutable meeting snapshots. Trial results apply only to the tested model and cases.

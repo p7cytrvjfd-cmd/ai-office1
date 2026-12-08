@@ -28,7 +28,8 @@
       ],
       "pilot": "Отобрать навыки frontend-design и webapp-testing для одной проверки интерфейса.",
       "rank": 6,
-      "priority": 95
+      "priority": 95,
+      "integration": "Design CEO · адаптирована методика webapp-testing"
     },
     {
       "name": "Awesome Claude Design Skills",
@@ -64,7 +65,8 @@
       ],
       "pilot": "Проверять изменения инструкций на отложенных задачах CEO Academy.",
       "rank": 3,
-      "priority": 97
+      "priority": 97,
+      "integration": "CEO Academy · Python-пакет 0.1.4, эксперимент с инструкцией"
     },
     {
       "name": "MAS-PromptBench",
@@ -99,7 +101,8 @@
       ],
       "pilot": "Испытать цикл планирования, реализации и проверки.",
       "rank": 2,
-      "priority": 97
+      "priority": 97,
+      "integration": "Development CEO · адаптирована методика verification-before-completion"
     },
     {
       "name": "Agent Skills — Addy Osmani",

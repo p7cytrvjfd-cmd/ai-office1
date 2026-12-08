@@ -36,6 +36,7 @@ class Reply:
     text: str
     input_tokens: int
     output_tokens: int
+    cost_usd: float | None = None
 
 
 class Provider(Protocol):
@@ -100,7 +101,7 @@ class OpenAIChat:
             choice = result["choices"][0]
             usage = result["usage"]
             reply = Reply(result["model"], choice["message"]["content"],
-                          usage["prompt_tokens"], usage["completion_tokens"])
+                          usage["prompt_tokens"], usage["completion_tokens"], usage.get("cost"))
             if (choice["finish_reason"] != "stop" or not isinstance(reply.text, str)
                     or not reply.text.strip() or not isinstance(reply.model, str)
                     or not reply.model.strip() or any(type(n) is not int or n < 0 for n in
