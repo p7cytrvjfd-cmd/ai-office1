@@ -17,10 +17,13 @@ from .knowledge_graph import graph as knowledge_graph
 from .competency import CompetencyEngine
 from .learning import LearningRuntime
 from .orchestrator import Orchestrator
+from .command_center import snapshot as command_snapshot
 
 ASSETS = Path(__file__).with_name("portal_assets")
 STATIC = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
-          "/style.css": ("style.css", "text/css")}
+          "/style.css": ("style.css", "text/css"),
+          "/command": ("command.html", "text/html"), "/command.js": ("command.js", "text/javascript"),
+          "/command.css": ("command.css", "text/css")}
 ID = r"[0-9a-f]{32}"
 
 
@@ -87,6 +90,8 @@ class Handler(BaseHTTPRequestHandler):
                         return self.send(200, CompetencyEngine(company).profile("owner", match[1]))
                     if match := re.fullmatch("/api/learning/(" + ID + ")", self.path):
                         return self.send(200, LearningRuntime(company).overview("owner", match[1]))
+                    if match := re.fullmatch("/api/command/(" + ID + ")", self.path):
+                        return self.send(200, command_snapshot(company, "owner", match[1]))
                     if match := re.fullmatch("/api/dispatch/(" + ID + ")", self.path):
                         controller=Orchestrator(company)
                         return self.send(200, {"plan":controller.plan("owner",match[1]),

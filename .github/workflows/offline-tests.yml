@@ -20,5 +20,7 @@ jobs:
         run: python3 --version
       - name: Compile sources
         run: python3 -m compileall -q ai_office tests
+      - name: JavaScript syntax
+        run: node --check ai_office/portal_assets/command.js && node --check ai_office/portal_assets/app.js
       - name: Offline regression suite
         run: python3 -m unittest discover -s tests -v

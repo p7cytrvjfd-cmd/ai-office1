@@ -124,3 +124,6 @@ Added durable failure-lead-to-promotion learning cycles for engineering scene sk
 
 ## Autonomous Orchestrator checkpoint
 Added project-scoped read-only dispatch planning, bounded run, exact specialist/render claim, production priority, learning/scheduler integration, explicit side-effect flags, durable step history and recovery, authenticated portal endpoint. Seven tests authored. Prior learning CI 48173232001: 154 discovered, 151 passed, 3 skipped. No live provider or rendering calls in development. See docs/orchestrator.md.
+
+## Command Center checkpoint
+Added monochrome read-only owner dashboard connected to project database snapshot, six sections, interactive knowledge graph and provenance, ledger/queue/dispatch/learning/competency/research/model statistics. Preserved legacy task actions. Three tests authored and JS syntax check added. Previous orchestrator CI 48174770217: 161 discovered, 158 passed, 3 skipped. No paid calls. Browser visual validation remains separate. See docs/command-center.md.
