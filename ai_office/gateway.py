@@ -121,8 +121,11 @@ class OpenRouterChat(OpenAIChat):
     options = {"provider": {"allow_fallbacks": False, "require_parameters": True}}
 
 
-def configured_gateway(name):
+def configured_gateway(name, *, response_format=None):
     providers = {"openai": OpenAIChat, "openrouter": OpenRouterChat}
     if name not in providers:
         raise ValueError("Unknown inference provider")
-    return Gateway(providers[name](), provider_name=name)
+    provider = providers[name]()
+    if response_format is not None:
+        provider.options = {**provider.options, "response_format": response_format}
+    return Gateway(provider, provider_name=name)

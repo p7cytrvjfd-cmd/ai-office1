@@ -41,5 +41,20 @@ DECISION_INSTRUCTIONS = (
     "option IDs), fact_id (the deciding fact ID), tradeoff (explain concretely how that fact changes "
     "the decision and what is sacrificed), experiment (a small test), failure_condition (what "
     "observable result would invalidate the choice). A choice is provisional when evidence is missing. "
-    "Never present a proposed test as performed."
+    "Never present a proposed test as performed. Keep the entire record under 150 words; "
+    "use one concrete sentence per text field."
 )
+
+
+def position_response_format():
+    """Strict wire format for providers supporting constrained JSON generation."""
+    def record(fields):
+        return {"type": "object", "properties": fields, "required": list(fields),
+                "additionalProperties": False}
+
+    string = {"type": "string"}
+    decision = record({field: string for field in
+                       ("choice", "alternative", "fact_id", "tradeoff", "experiment", "failure_condition")})
+    position = record({"proposal": string, "objection": string,
+                       "accepts_pair": {"type": "boolean"}, "decision": decision})
+    return {"type": "json_schema", "json_schema": {"name": "ceo_position", "strict": True, "schema": position}}

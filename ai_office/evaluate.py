@@ -7,6 +7,7 @@ import sqlite3
 
 from .core import CompanyOS
 from .council import CEOS, Council
+from .decision import position_response_format
 from .gateway import Gateway, configured_gateway
 
 
@@ -74,12 +75,15 @@ def main():
         live.add_argument("--" + name, required=True)
     live.add_argument("--provider", choices=("openai", "openrouter"), default="openai")
     live.add_argument("--allow-provider-calls", required=True, action="store_true")
+    live.add_argument("--structured-output", action="store_true",
+                      help="Require a provider that supports the CEO decision JSON schema")
     args = parser.parse_args()
     if args.action == "cases":
         print(json.dumps({c: case_brief(c) for c in CONDITIONS}, indent=2))
         return
     if args.action == "run":
-        gateway = configured_gateway(args.provider)
+        gateway = configured_gateway(args.provider,
+                                     response_format=position_response_format() if args.structured_output else None)
         # A new run can never silently repeat charges on an existing evaluation.
         with open(args.db, "xb"):
             pass
