@@ -24,32 +24,35 @@ class JobQueue:
         """)
 
     def enqueue(self, task_id, *, snapshot=None, check=None):
+        with self.company._transaction():
+            return self._enqueue(task_id, snapshot=snapshot, check=check)
+
+    def _enqueue(self, task_id, *, snapshot=None, check=None):
         if check is not None and (check not in PROFILES or not snapshot or set(json.loads(snapshot)) != {CSS}):
             raise ValueError("Select a registered profile and only the portal stylesheet")
-        with self.company._transaction():
-            existing = self.db.execute(
-                """SELECT id,(SELECT snapshot FROM workspace_jobs WHERE job_id=work_jobs.id) AS snapshot,
-                   (SELECT profile FROM workspace_check_plans WHERE job_id=work_jobs.id) AS profile
-                   FROM work_jobs WHERE task_id=? AND status IN ('queued','running')""", (task_id,)
-            ).fetchone()
-            if existing:
-                if existing["snapshot"] != snapshot or existing["profile"] != check:
-                    raise ValueError("Task already has a job with different inputs")
-                return existing["id"]
-            task = self.company.task(task_id)
-            if task["state"] not in {"queued", "revision"}:
-                raise ValueError("Task must be queued or returned for revision")
-            job_id = uuid4().hex
-            self.db.execute("""INSERT INTO work_jobs(id,task_id,actor,previous_state,previous_evidence,status)
-                VALUES(?,?,?,?,?,'queued')""", (job_id, task_id, task["assignee"], task["state"], task["evidence"]))
-            if snapshot is not None:
-                self.db.execute("INSERT INTO workspace_jobs VALUES(?,?)", (job_id, snapshot))
-            if check is not None:
-                self.db.execute("INSERT INTO workspace_check_plans VALUES(?,?)", (job_id, check))
-            self.company._event(task_id, "owner", "work.queued", {"job": job_id, "assignee": task["assignee"],
-                                "mode": "workspace" if snapshot is not None else "markdown",
-                                **({"check": check} if check else {})})
-            return job_id
+        existing = self.db.execute(
+            """SELECT id,(SELECT snapshot FROM workspace_jobs WHERE job_id=work_jobs.id) AS snapshot,
+               (SELECT profile FROM workspace_check_plans WHERE job_id=work_jobs.id) AS profile
+               FROM work_jobs WHERE task_id=? AND status IN ('queued','running')""", (task_id,)
+        ).fetchone()
+        if existing:
+            if existing["snapshot"] != snapshot or existing["profile"] != check:
+                raise ValueError("Task already has a job with different inputs")
+            return existing["id"]
+        task = self.company.task(task_id)
+        if task["state"] not in {"queued", "revision"}:
+            raise ValueError("Task must be queued or returned for revision")
+        job_id = uuid4().hex
+        self.db.execute("""INSERT INTO work_jobs(id,task_id,actor,previous_state,previous_evidence,status)
+            VALUES(?,?,?,?,?,'queued')""", (job_id, task_id, task["assignee"], task["state"], task["evidence"]))
+        if snapshot is not None:
+            self.db.execute("INSERT INTO workspace_jobs VALUES(?,?)", (job_id, snapshot))
+        if check is not None:
+            self.db.execute("INSERT INTO workspace_check_plans VALUES(?,?)", (job_id, check))
+        self.company._event(task_id, "owner", "work.queued", {"job": job_id, "assignee": task["assignee"],
+                            "mode": "workspace" if snapshot is not None else "markdown",
+                            **({"check": check} if check else {})})
+        return job_id
 
     def claim(self, actor, provider, model, *, workspace=False):
         with self.company._transaction():

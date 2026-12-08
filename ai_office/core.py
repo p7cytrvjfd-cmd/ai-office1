@@ -109,6 +109,12 @@ class CompanyOS:
 
     def create_task(self, actor: str, goal: str, assignee: str, *, require_artifact: bool = False,
                     project_id: str | None = None) -> str:
+        with self._transaction():
+            return self._create_task(actor, goal, assignee, require_artifact=require_artifact,
+                                     project_id=project_id)
+
+    def _create_task(self, actor: str, goal: str, assignee: str, *, require_artifact: bool = False,
+                    project_id: str | None = None) -> str:
         if type(require_artifact) is not bool:
             raise ValueError("Explicit boolean required for artifact policy")
         employee = EMPLOYEES.get(assignee)
@@ -122,50 +128,52 @@ class CompanyOS:
         if not goal.strip():
             raise ValueError("Goal is required")
         task_id = uuid4().hex
-        with self._transaction():
-            if project_id is not None and not self.db.execute("SELECT 1 FROM projects WHERE id=?", (project_id,)).fetchone():
-                raise ValueError("Unknown project")
-            self.db.execute(
-                "INSERT INTO tasks(id,goal,assignee,state) VALUES(?,?,?,?)",
-                (task_id, goal, assignee, "queued"),
-            )
-            if require_artifact:
-                self.db.execute("INSERT INTO artifact_required VALUES(?)", (task_id,))
-            if project_id is not None:
-                self.db.execute("INSERT INTO project_tasks VALUES(?,?)", (task_id, project_id))
-            self._event(task_id, actor, "task.created", {
-                "assignee": assignee, "goal": goal, "require_artifact": require_artifact,
-                **({"project": project_id} if project_id else {}),
-            })
+        if project_id is not None and not self.db.execute("SELECT 1 FROM projects WHERE id=?", (project_id,)).fetchone():
+            raise ValueError("Unknown project")
+        self.db.execute(
+            "INSERT INTO tasks(id,goal,assignee,state) VALUES(?,?,?,?)",
+            (task_id, goal, assignee, "queued"),
+        )
+        if require_artifact:
+            self.db.execute("INSERT INTO artifact_required VALUES(?)", (task_id,))
+        if project_id is not None:
+            self.db.execute("INSERT INTO project_tasks VALUES(?,?)", (task_id, project_id))
+        self._event(task_id, actor, "task.created", {
+            "assignee": assignee, "goal": goal, "require_artifact": require_artifact,
+            **({"project": project_id} if project_id else {}),
+        })
         return task_id
 
     def add_dependency(self, actor: str, task_id: str, prerequisite: str):
+        with self._transaction():
+            self._add_dependency(actor, task_id, prerequisite)
+
+    def _add_dependency(self, actor: str, task_id: str, prerequisite: str):
         """Owner-approved edge in a project DAG, before downstream execution."""
         if actor != "owner":
             raise PermissionError("Owner required to authorize artifact handoff")
-        with self._transaction():
-            task, parent = self.task(task_id), self.task(prerequisite)
-            project = self.task_project(task_id)
-            if not project or project != self.task_project(prerequisite):
-                raise ValueError("Dependencies must belong to the same project")
-            if task["state"] != "queued" or task["evidence"] is not None:
-                raise ValueError("Dependencies must be declared before execution")
-            self._check_work_owns_task(task_id)
-            if not self._requires_artifact(prerequisite):
-                raise ValueError("Prerequisite must require managed evidence")
-            cycle = self.db.execute("""
-                WITH RECURSIVE ancestors(id) AS (
-                    SELECT ? UNION
-                    SELECT d.prerequisite FROM task_dependencies d
-                    JOIN ancestors a ON d.task_id=a.id
-                ) SELECT 1 FROM ancestors WHERE id=?
-            """, (prerequisite, task_id)).fetchone()
-            if cycle:
-                raise ValueError("Dependency would create a cycle")
-            cursor = self.db.execute(
-                "INSERT OR IGNORE INTO task_dependencies VALUES(?,?)", (task_id, prerequisite))
-            if cursor.rowcount:
-                self._event(task_id, actor, "dependency.added", {"prerequisite": prerequisite})
+        task, parent = self.task(task_id), self.task(prerequisite)
+        project = self.task_project(task_id)
+        if not project or project != self.task_project(prerequisite):
+            raise ValueError("Dependencies must belong to the same project")
+        if task["state"] != "queued" or task["evidence"] is not None:
+            raise ValueError("Dependencies must be declared before execution")
+        self._check_work_owns_task(task_id)
+        if not self._requires_artifact(prerequisite):
+            raise ValueError("Prerequisite must require managed evidence")
+        cycle = self.db.execute("""
+            WITH RECURSIVE ancestors(id) AS (
+                SELECT ? UNION
+                SELECT d.prerequisite FROM task_dependencies d
+                JOIN ancestors a ON d.task_id=a.id
+            ) SELECT 1 FROM ancestors WHERE id=?
+        """, (prerequisite, task_id)).fetchone()
+        if cycle:
+            raise ValueError("Dependency would create a cycle")
+        cursor = self.db.execute(
+            "INSERT OR IGNORE INTO task_dependencies VALUES(?,?)", (task_id, prerequisite))
+        if cursor.rowcount:
+            self._event(task_id, actor, "dependency.added", {"prerequisite": prerequisite})
 
     def dependency_inputs(self, actor: str, task_id: str) -> list[dict]:
         """Expose only explicitly approved, intact prerequisite versions to assignee."""

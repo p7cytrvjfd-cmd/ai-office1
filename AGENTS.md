@@ -14,3 +14,6 @@ Read PROJECT_CONTEXT.md, docs/architecture.md, ROADMAP.md, PROGRESS.md and DECIS
 
 ## First assignment
 Audit current CompanyOS state machine and tests. Establish actual baseline. Implement a provider-neutral LLM Gateway with a typed request/response contract, explicit model selection, timeouts, bounded retries, usage accounting and fail-closed configuration. Use a fake provider only for deterministic tests; implement a real provider adapter with opt-in integration tests requiring credentials. Do not assume a ChatGPT subscription provides API credits or reuse subscription tokens without a documented supported integration. Then build employee runtime and independent CEO proposals with a bounded negotiation workflow. Maintain owner and auditor gates. See ROADMAP.md for acceptance criteria.
+
+## ORDO product direction
+For all UI, graph, motion and media work, also read docs/ORDO_CREATIVE_CONTEXT.md. Preserve approved design and melody. The original Creative Handoff archive is held separately by the owner; do not fabricate missing source assets. Use the supervised batch compiler as the preproduction starting point, then add bounded execution adapters and budgets before any automatic rendering or paid calls.

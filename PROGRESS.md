@@ -70,3 +70,6 @@ Browser smoke test in Edge covered project creation, project selection in the ta
 
 ## Production dependency slice
 Added owner-authorized same-project task dependencies, cycle rejection, start-time prerequisite integrity checks, queue skipping for blocked jobs, and versioned text artifact handoff into specialist inference. Added four regression tests. Tests were authored but not executed in this connector session; the existing 52-pass report applies only to the previous checkpoint. No new live provider calls, Blender execution, or batch UI. See docs/production-pipeline.md.
+
+## ORDO batch preproduction checkpoint
+Added atomic, idempotent creation of up to 100 independent concept/script/storyboard chains using existing specialist roles, artifact requirements and job queue. Added readout CLI and five regression tests. Refactored task creation, dependency creation and enqueue into transaction-internal helpers while retaining public transaction wrappers. Added public-safe creative baseline (not the media archive). New and prior pipeline tests are not executed in this session because container DNS cannot reach GitHub. No model calls or rendering performed. No automatic approvals, budget reservations, dedicated media staff or portal controls yet.
