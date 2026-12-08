@@ -142,3 +142,6 @@ Added bounded local MP4 signal measurement, visual candidate transition/brightne
 
 ## Semantic Video checkpoint
 Added same-media verified frame sampling, explicit external disclosure and provider gates, budgeted single semantic call with durable evidence, schema-checked frame-linked descriptions/hypotheses, lifecycle cascade and portal display. Six tests authored; no paid calls. Prior build 010 media installation was still running at checkpoint; CI returns to offline dependency check rather than installing unbounded packages. See docs/semantic-video.md.
+
+## Audio & Speech checkpoint
+Added 100 ms audio energy timeline, quiet runs and energy-rise candidates, matching media hash local decoding, timestamped transcript import with permission and unverified origin, lifecycle cascade and dashboard. Six tests authored (one optional real media test). Prior CI 48180834799: 192 discovered, 188 passed, 4 skipped. No speech-to-text model or paid calls. See docs/audio-intelligence.md.

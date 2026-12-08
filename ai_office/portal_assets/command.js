@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id);
 const token=location.hash.slice(1)||sessionStorage.getItem("office.session")||"";
 if(location.hash){sessionStorage.setItem("office.session",token);history.replaceState(null,"",location.pathname);}
-const titles={overview:"Command Center",knowledge:"Knowledge Graph",competency:"Competency",learning:"Evolution Lab",research:"Research Intelligence",models:"Model Routing",communication:"Employee Communication",social:"Media Intelligence",video:"Video Understanding"};
+const titles={overview:"Command Center",knowledge:"Knowledge Graph",competency:"Competency",learning:"Evolution Lab",research:"Research Intelligence",models:"Model Routing",communication:"Employee Communication",social:"Media Intelligence",video:"Video Understanding",audio:"Audio & Speech"};
 let view="overview",snapshot=null,serial=0,focus="",query="";
 function el(tag,text,cls){const x=document.createElement(tag);if(text!==undefined)x.textContent=String(text);if(cls)x.className=cls;return x;}
 async function api(path,body){const opts={headers:{Authorization:"Bearer "+token},cache:"no-store"};if(body!==undefined){opts.method="POST";opts.headers["Content-Type"]="application/json";opts.body=JSON.stringify(body);}const res=await fetch(path,opts);if(!res.ok)throw Error("Операция отклонена: HTTP "+res.status+" — обновите данные.");return res.json();}
@@ -147,7 +147,31 @@ const semantic=s.semantic_video.runs.find(x=>x.source_id===item.source_id&&x.ite
 if(semantic){box.append(el("h3","Semantic Video / "+semantic.state),el("p","Непроверенная интерпретация отдельных кадров, не распознавание всего видео.","muted"));
 if(semantic.report){const q=semantic.report;table(box,["Запрошенная отметка","Описание","Видимый текст"],q.observations.map(o=>[(semantic.requested_sample_ms[o.frame]/1000).toFixed(2)+"s",o.description,o.visible_text]));box.append(fields({"Гипотеза о начале":q.opening_hypothesis.explanation,"Кадры начала":q.opening_hypothesis.frames,"Гипотеза о структуре":q.structure_hypothesis.explanation,"Кадры структуры":q.structure_hypothesis.frames,"Ограничения":q.limitations,"Модель":semantic.usage?.model,"SHA-256 отчёта":semantic.report_sha256}));}}
 }}
-const views={overview,knowledge:graph,competency,learning,research,models,communication,social,video};
+function audio(s){
+const summary=panel("Audio & Speech Intelligence");
+summary.append(el("p","Измерения энергии звука. Тихие участки не равны отсутствию речи; резкие изменения энергии не являются музыкальными битами. Расшифровки импортируются отдельно и не проверены на точность.","muted"));
+const data=s.audio_intelligence;
+if(!data.audio.length&&!data.transcripts.length)summary.append(el("p","Нет аудиоотчётов и расшифровок. Импорт и анализ через CLI audio_intelligence.","empty"));
+for(const item of data.audio){
+const box=panel("Audio / "+item.item_key),r=item.report;
+if(!r){box.append(el("p","Нарушена целостность отчёта","empty"));continue;}
+box.append(fields({"Длительность аудио, с":r.audio_duration_ms/1000,"Окно, мс":r.window_ms,"Тихих интервалов":r.quiet_intervals_ms.length,"Кандидаты всплесков":r.energy_rise_candidates_ms.length,"SHA-256 отчёта":item.report_sha256}));
+const wrap=el("div",undefined,"graph-scroll"),root=svg("svg",{viewBox:"0 0 640 130",width:"100%",height:130,role:"img","aria-label":"Громкость, тихие интервалы и всплески энергии"},wrap);
+const x=t=>24+592*t/Math.max(1,r.audio_duration_ms);
+for(const [a,b] of r.quiet_intervals_ms)svg("rect",{x:x(a),y:20,width:x(b)-x(a),height:74,fill:"#202328"},root);
+svg("line",{x1:24,x2:616,y1:94,y2:94,stroke:"#34373b"},root);
+for(const t of r.energy_rise_candidates_ms)svg("line",{x1:x(t),x2:x(t),y1:20,y2:94,stroke:"#d8b36a","stroke-width":1},root);
+if(r.windows.length)svg("polyline",{points:r.windows.map(w=>x(w.start_ms)+","+(94-70*Math.max(0,Math.min(1,((w.rms_dbfs??-60)+60)/60)))).join(" "),fill:"none",stroke:"#c9cdd2","stroke-width":1.4},root);
+svg("text",{x:24,y:112,fill:"#a1a5ab","font-size":10},root).textContent="0s";svg("text",{x:616,y:112,fill:"#a1a5ab","font-size":10,"text-anchor":"end"},root).textContent=r.audio_duration_ms/1000+"s";box.append(wrap);
+table(box,["Начало тихого интервала, с","Конец, с"],r.quiet_intervals_ms.slice(0,60).map(([a,b])=>[a/1000,b/1000]));
+}
+for(const item of data.transcripts){
+const box=panel("Transcript / "+item.item_key),r=item.report;
+if(!r){box.append(el("p","Нарушена целостность отчёта","empty"));continue;}
+const t=r.transcript;box.append(fields({"Язык":t.language,"Происхождение":t.origin,"Проверка":r.verification,"SHA-256 отчёта":item.report_sha256}));
+table(box,["Начало, с","Конец, с","Речь (импорт)"],t.segments.map(v=>[v.start_ms/1000,v.end_ms/1000,v.text]));
+}}
+const views={overview,knowledge:graph,competency,learning,research,models,communication,social,video,audio};
 function render(){ $("heading").textContent=titles[view];$("sectionCode").textContent="ORDO / "+view.toUpperCase();$("content").replaceChildren();if(snapshot)views[view](snapshot);else $("content").append(el("p","Выберите проект для просмотра реальных данных.","empty"));}
 async function refresh(){const id=$("project").value,n=++serial;snapshot=null;focus="";query="";render();if(!id){$("status").textContent="Проект не выбран";return;}$("status").textContent="Загрузка снимка базы…";try{const s=await api("/api/command/"+encodeURIComponent(id));if(n!==serial)return;snapshot=s;$("status").textContent=s.project.name+" · Снимок получен "+new Date().toLocaleTimeString();render();}catch(e){if(n===serial){$("status").textContent=e.message;render();}}}
 $("tabs").addEventListener("click",e=>{const b=e.target.closest("button[data-view]");if(!b)return;view=b.dataset.view;for(const t of $("tabs").querySelectorAll("button"))t.removeAttribute("aria-current");b.setAttribute("aria-current","page");render();});

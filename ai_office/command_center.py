@@ -13,6 +13,7 @@ from .communication import Communication
 from .social_intelligence import SocialIntelligence
 from .video_understanding import VideoUnderstanding
 from .semantic_video import SemanticVideo
+from .audio_intelligence import AudioIntelligence
 
 LIMIT=100
 
@@ -75,5 +76,6 @@ def snapshot(company,actor,project):
                 "social":SocialIntelligence(company).overview(actor,project),
                 "video":VideoUnderstanding(company).overview(actor,project),
                 "semantic_video":SemanticVideo(company).overview(actor,project),
+                "audio_intelligence":AudioIntelligence(company).overview(actor,project),
                 "controls":controls(company,project,learning["cycles"]) if actor=="owner" else None,
                 "list_limit":LIMIT,"origin":"local_database_snapshot"}
