@@ -118,3 +118,6 @@ Added owner-authorized scene response acquisition, durable per-call evidence and
 
 ## Model Router checkpoint
 Added scoped owner route allowlists and thresholds, reviewed budgeted artifact statistics, deterministic quality/cost ranking, explicit unproven bootstrap, exact-job claim guard with frozen decision, resolved-model check and CLI. Six integration tests authored. Previous acquisition CI 48171449913: 142 discovered, 139 passed, 3 skipped. No live model calls in this iteration; observational scores are not model benchmarks. See docs/model-router.md.
+
+## Continuous Learning Runtime checkpoint
+Added durable failure-lead-to-promotion learning cycles for engineering scene skills, immutable enrollment, one-stage ticks, explicit paid and owner decisions, report registration, pause/resume, terminal/stale detection and authenticated portal overview. Six integration tests authored. Previous router CI 48172314023: 148 discovered, 145 passed, 3 skipped. No live provider calls or daemon. See docs/continuous-learning.md.

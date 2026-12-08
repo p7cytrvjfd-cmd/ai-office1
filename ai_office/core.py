@@ -18,6 +18,7 @@ from .competency import initialize as initialize_competency
 from .hypothesis import initialize as initialize_hypotheses
 from .experiment_runner import initialize as initialize_acquisition
 from .model_router import initialize as initialize_routing
+from .learning import initialize as initialize_learning
 
 
 @dataclass(frozen=True)
@@ -89,6 +90,7 @@ class CompanyOS:
         initialize_hypotheses(self.db)
         initialize_acquisition(self.db)
         initialize_routing(self.db)
+        initialize_learning(self.db)
 
     @contextmanager
     def _transaction(self):
