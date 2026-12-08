@@ -11,6 +11,7 @@ from .browser_checks import planned, recorded
 from .management import initialize as initialize_management, authorize_assignment
 from .memory import initialize as initialize_memory, capture as capture_memory
 from .skills import initialize as initialize_skills
+from .experiment import initialize as initialize_experiments
 
 
 @dataclass(frozen=True)
@@ -75,6 +76,7 @@ class CompanyOS:
         initialize_management(self.db)
         initialize_memory(self.db)
         initialize_skills(self.db)
+        initialize_experiments(self.db)
 
     @contextmanager
     def _transaction(self):

@@ -244,6 +244,9 @@ class SkillRegistry:
                 raise ValueError("Trial report is immutable")
             skill = self._skill(row["skill_id"])
             report,sha = self._report(task,submission,skill)
+            if plan["protocol"] == "ordo.scene-contract.v1":
+                from .experiment import verify
+                verify(self.company,trial,task,submission,report)
             result = evaluate(plan,report)
             self.db.execute("""
                 UPDATE skill_trials SET report_task=?,report_submission=?,report_digest=?,outcome=? WHERE id=?
@@ -262,6 +265,9 @@ class SkillRegistry:
             if not row["report_submission"]:
                 raise ValueError("Accepted trial report required")
             report,sha = self._report(row["report_task"],row["report_submission"],skill)
+            if plan["protocol"] == "ordo.scene-contract.v1":
+                from .experiment import verify
+                verify(self.company,trial,row["report_task"],row["report_submission"],report)
             result = evaluate(plan,report)
             if sha!=row["report_digest"] or result!=json.loads(row["outcome"]) or not result["eligible"]:
                 raise ValueError("No eligible intact improvement report")

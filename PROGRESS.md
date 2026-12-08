@@ -94,3 +94,6 @@ Added evidence-linked observations on managed task rejection and owner approval,
 
 ## Skill Registry / supervised evolution checkpoint
 Added project-and-specialist-scoped skill baselines, evidence-linked challengers, immutable paired holdout plans, report validation and eligibility policy, owner promotion, rollback with generation fencing, active skill retrieval and per-job snapshots. Six regression tests authored. No actual external benchmark measurements, paid calls or model training. GitHub is reachable via connector, but local git ls-remote fails DNS; new tests and full suite not run. See docs/skill-evolution.md.
+
+## Experiment Laboratory checkpoint
+Added scene-contract offline paired evaluator, atomic experiment submission, stored raw evidence and reproduction at native-protocol report registration/promotion. Four isolated evaluator tests passed against copied dependency functions; two integration tests authored, not executed. Full repository clone remains DNS-blocked. Fixture outcomes are not model performance evidence. No paid calls, actual model experiment or Blender render. See docs/experiment-lab.md.

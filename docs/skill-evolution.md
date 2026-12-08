@@ -29,3 +29,6 @@ Report schema: {"plan_sha256": digest(plan), "cases": [{"case": case_digest, "ba
 Status, report registration, promotion and rollback are also exposed via python -m ai_office.skills --db office.db --help. Initial registration/proposal/planning currently use the Python API. A promoted version is used for matching worker tasks in that project and specialist scope, up to three practices and 3 KB, subject to request size. Each attempt freezes its exact selected versions and digests. Rollback restores the parent and increments generation, preventing stale trial reactivation. All authority stays in deterministic code. No automatic optimization, cross-project promotion, tool installation or training of model weights.
 
 Next: build an executable evaluation runner using actual browser/code/scene checks; version datasets and runner environments, collect signed measurement reports, test budgets before execution, compare memory/skill on/off with repeated held-out runs, then connect the existing GEPA academy and research scouts. Only claim improvement after real independent results.
+
+## Offline experiment protocol
+See [experiment-lab.md](experiment-lab.md) for real deterministic checks of supplied scene responses, reproducible evidence and native-protocol report binding. Automated model acquisition is still pending.
