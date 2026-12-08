@@ -20,7 +20,7 @@ EVENTS = {"task.created": "Задача поставлена", "task.started": "
           "reel.take_used": "Дубль передан в монтаж", "work.queued": "Задание в очереди",
           "work.claimed": "Исполнитель взял задание", "work.submitted": "Исполнитель сдал результат",
           "work.failed": "Выполнение прервано", "work.abandoned": "Владелец остановил выполнение",
-          "work.stale": "Задание устарело"}
+          "work.stale": "Задание устарело", "workspace.check_recorded": "Проверка файлов записана"}
 
 
 class Graph:
@@ -90,6 +90,8 @@ def architecture():
          "Один активный запуск на задачу. Атомарный захват, остановка и сдача версии артефакта."),
         ("worker", "Исполнитель задач", "system", 1, "ai_office/worker.py",
          "Инженер и дизайнер получают цель, бриф своего проекта и замечания. Результат передаётся аудитору."),
+        ("workspace", "Рабочие файлы", "system", 2, "ai_office/workspace.py",
+         "Фиксирует выбранные исходники, применяет точные правки в артефакте и сохраняет отчёт проверки для версии."),
     ]
     for key, title, kind, column, source, purpose in components:
         g.node(key, title, kind, column, {"Назначение": purpose, "Исходный код": source})
@@ -102,6 +104,7 @@ def architecture():
         ("gateway","openrouter","HTTPS"),
         ("portal","queue","поставить или остановить"), ("worker","queue","берёт и сдаёт задание"),
         ("worker","gateway","запрос модели"), ("queue","sqlite","состояние и журнал"),
+        ("workspace","queue","берёт рабочее задание"), ("workspace","gateway","запрашивает правки"),
     ]:
         g.edge(source, target, label)
     return g.result()

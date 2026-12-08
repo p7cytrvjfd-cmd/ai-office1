@@ -148,3 +148,15 @@ python -m ai_office.worker --db office.db run-one --actor designer --provider op
 Режим run-one делает до одного запроса без автоматических повторов. Передаёт модели цель, бриф выбранного проекта, замечание аудитора и ограниченный отрывок предыдущей версии. Текстовый результат сохраняется как Markdown-артефакт и попадает на независимую проверку. Файлы кода и команды, упомянутые в тексте ответа, автоматически не выполняются. Статус, версия артефакта и доступный учёт токенов и стоимости отражаются в графе.
 
 Для локальных операторов доступны подкоманды enqueue и abandon. При ошибке провайдера задача возвращается в исходную очередь или на доработку, и владелец может запустить новое задание. После прерванного процесса оператор сначала останавливает старый запуск, затем решает, начинать ли новый.
+
+## Working with source files
+
+A workspace job captures only operator-selected UTF-8 files. The model returns exact text replacements against that snapshot. The worker checks the allowed paths, matching text, size and syntax where supported. It submits a single versioned artifact with a diff, edited files and SHA-256 hashes. Existing sources are never overwritten by the worker. Use export to materialize the checked copy in a fresh directory.
+
+```sh
+python -m ai_office.workspace --db office.db enqueue --task TASK_ID --root . --file ai_office/portal_assets/style.css
+python -m ai_office.workspace --db office.db run-one --actor engineer --allow-provider-calls
+python -m ai_office.workspace --db office.db export --task TASK_ID --submission VERSION_ID --directory .
+```
+
+Queue ownership and reviewer approval use the same task lifecycle as the text worker. To attach the output of a trusted external check to the current version, use workspace record-check with --task, --submission, --name, --outcome and --report. The check is attributed to the operator. The workspace worker parses supported file formats without running generated code. Browser tests and other test commands run separately in an environment selected by the operator.
