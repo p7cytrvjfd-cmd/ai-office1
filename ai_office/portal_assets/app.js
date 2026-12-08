@@ -177,4 +177,40 @@ $("taskform").onsubmit=async e=>{
   catch(err){$("formerror").textContent=err.message;}finally{button.disabled=false;}
 };
 new ResizeObserver(()=>fit()).observe($("graph"));
+let registry;
+function renderLibrary() {
+  const group = $("libraryGroup").value;
+  const query = $("libraryQuery").value.trim().toLocaleLowerCase();
+  const sources = registry.sources.filter(s =>
+    (group === "all" || (group === "top" ? s.rank : s.groups.includes(Number(group)))) &&
+    (s.name + " " + s.pilot + " " + s.url).toLocaleLowerCase().includes(query)
+  ).sort((a,b) => (a.rank || 100) - (b.rank || 100) || a.name.localeCompare(b.name));
+  $("libraryCount").textContent = "Источников: " + sources.length + " из " + registry.sources.length;
+  $("libraryList").replaceChildren();
+  for (const source of sources) {
+    const entry = el("article");
+    const link = el("a", source.name);
+    link.href = source.url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    const labels = source.groups.map(i => registry.groups[i]);
+    if (source.rank) labels.push("Приоритет №" + source.rank + " · " + source.priority + "/100");
+    entry.append(link, el("p", source.pilot), el("small", labels.join(" · ")));
+    $("libraryList").append(entry);
+  }
+}
+$("libraryOpen").onclick = async () => {
+  try {
+    if (!registry) {
+      registry = await api("/api/library");
+      $("libraryGroup").replaceChildren(new Option("Все направления", "all"), new Option("Топ-15", "top"));
+      registry.groups.forEach((name, i) => $("libraryGroup").add(new Option(name, String(i))));
+    }
+    renderLibrary();
+    $("library").showModal();
+  } catch (error) { $("message").textContent = error.message; }
+};
+$("libraryQuery").oninput = renderLibrary;
+$("libraryGroup").onchange = renderLibrary;
+$("libraryClose").onclick = () => $("library").close();
 load();

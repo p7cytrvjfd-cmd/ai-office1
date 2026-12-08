@@ -462,3 +462,14 @@ textarea {
     font-size:10px
   }
 }
+#library {
+  width: min(760px, 94vw);
+  max-height: 85dvh;
+  overflow: auto;
+}
+#library .railhead { border: 0; margin: 0; padding: 0; display: flex; }
+#library .railhead h2 { display: block; }
+#library .filters { padding-inline: 0; }
+#library article { border-top: 1px solid var(--line); padding: 10px 0; }
+#library article p { margin: 4px 0; }
+#library a { color: var(--mint); }

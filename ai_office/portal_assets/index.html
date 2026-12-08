@@ -7,6 +7,7 @@
 <div id="message" role="status" aria-live="polite"></div>
 <section class="board">
 <nav aria-label="Навигация"><h2>Пространство</h2><button id="overview" class="navitem">◈ &nbsp; Организация</button><button id="systems" class="navitem">⌘ &nbsp; Архитектура</button>
+<button id="libraryOpen" class="navitem">▤ &nbsp; Библиотека</button>
 <div class="railhead"><h2>Задачи</h2><span id="taskcount">0</span></div><div id="tasks"></div></nav>
 <section class="canvasCol" aria-label="Интерактивный граф">
 <div class="canvasHead"><div><div class="eyebrow">КАРТА СВЯЗЕЙ</div><h2 id="gtitle">Организация</h2></div><span id="counts"></span></div>
@@ -16,4 +17,8 @@
 <aside aria-label="Инспектор узла"><div class="eyebrow">ИНСПЕКТОР</div><div id="details"></div></aside>
 </section></main>
 <dialog id="newtask"><form id="taskform"><h2>Новая задача</h2><label>Цель<textarea name="goal" required maxlength="2000" rows="4"></textarea></label><label>Исполнитель<select name="assignee"><option value="engineer">Инженер · Разработка</option><option value="designer">Дизайнер · Дизайн</option></select></label><p>Для приёмки потребуется артефакт и заключение аудитора.</p><div class="actions"><button type="button" id="cancel">Отмена</button><button class="primary" type="submit">Создать задачу</button></div><p id="formerror" role="alert"></p></form></dialog>
+<dialog id="library" aria-labelledby="libraryTitle"><div class="railhead"><h2 id="libraryTitle">Библиотека знаний</h2><button id="libraryClose">Закрыть</button></div>
+<p>Источники для исследования. Топ‑15 отражает исходный приоритет владельца. Лицензии, совместимость и эффект требуют отдельной проверки.</p>
+<div class="filters"><input id="libraryQuery" type="search" aria-label="Поиск по библиотеке" placeholder="Название или задача…"><select id="libraryGroup" aria-label="Направление"></select></div>
+<p id="libraryCount" aria-live="polite"></p><div id="libraryList"></div></dialog>
 </body></html>

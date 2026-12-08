@@ -8,6 +8,7 @@ from ai_office.decision import Brief
 from ai_office.evaluate import case_brief, run, score
 from ai_office.gateway import Gateway, GatewayError, Reply
 from ai_office.office_graph import task_graph
+from ai_office.library import catalog
 
 
 def fixture(choice="server_receipt"):
@@ -31,6 +32,14 @@ class DecisionTests(unittest.TestCase):
             with self.assertRaises(GatewayError):
                 Position.parse(json.dumps(result), brief)
 
+    def test_research_registry(self):
+        registry = catalog()
+        sources = registry["sources"]
+        self.assertEqual((len(sources), len({s["url"] for s in sources})), (35, 35))
+        self.assertEqual(len(registry["groups"]), 8)
+        self.assertEqual(sorted(s["rank"] for s in sources if "rank" in s), list(range(1, 16)))
+        self.assertTrue(all(s["groups"] and all(0 <= g < 8 for g in s["groups"]) for s in sources))
+
     def test_constant_answer_fails_pair_and_oracle_is_private(self):
         provider = Mock()
         provider.complete.return_value = Reply("fixture", json.dumps(fixture()), 8, 4)
@@ -41,6 +50,9 @@ class DecisionTests(unittest.TestCase):
         self.assertEqual(sum(p["feasible_choice"] for p in report["initial_positions"]), 2)
         for call in provider.complete.call_args_list:
             self.assertNotIn("expected", call.args[0].prompt)
+            practice = json.loads(call.args[0].prompt)["office_practice"]
+            self.assertEqual(practice["id"], "engineering.failure-check.v1" if call.args[0].model == "one"
+                             else "design.task-walkthrough.v1")
         self.assertEqual(provider.complete.call_count, 8)
         task = self.company.db.execute("SELECT task_id FROM evaluation_cases WHERE name='remote_site'").fetchone()[0]
         graph = task_graph(self.company, task)

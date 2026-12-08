@@ -43,3 +43,9 @@ Verification: 24 tests passed, one opt-in provider test skipped. python -m ai_of
 ## Decision grounding and evaluation
 
 Added optional frozen decision briefs to the real council path and a paired feasibility benchmark for two deployment conditions. Portal task graphs expose each decision's cited fact, alternative, tradeoff, proposed experiment and failure condition. Verified with python -m unittest discover -s tests -v (27 passed, one live test skipped), python -m ai_office, python -m ai_office.evaluate cases, and the existing Edge smoke flow. A constant test-provider choice failed the paired criterion for both roles. This is a regression test of the evaluator. No live CEO score, measured quality gain, professional learning or completed experiment is claimed.
+
+## Intelligence Library and second provider
+
+Added 35 candidate repositories covering all eight submitted topics, the original top 15, portal search and experiment notes. New brief-enabled meetings freeze an original role-scoped practice for each CEO. Added explicit OpenRouter routing to council, audit and paired evaluations. 29 tests passed and the opt-in OpenAI live test was skipped. Edge verified library counts, top 15 and GEPA lookup, plus the owner workflow at desktop and mobile widths. The default module ran successfully.
+
+Live OpenRouter authentication succeeded. A free Liquid model returned the expected digit on a short standalone request (33 input and 57 output tokens). Four free-model paired evaluation attempts stopped at the first turn due to throttling or an incomplete response/usage. No completed CEO assessment or quality gain was observed.

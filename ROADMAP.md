@@ -37,3 +37,4 @@ The gateway and the first CEO consultation are implemented and tested offline. L
 Evidence checkpoint: optional versioned SQLite artifacts, integrity checks and independent advisory text review are implemented. External execution provenance, evidence quality evaluation on real tasks, project quotas and live provider evaluation remain open.
 
 Dashboard checkpoint: a loopback owner console exposes the organization graph, source architecture map and task evidence/decision graphs, with local owner actions. Production hosting, multi-user identity, execution tooling and live model evaluation remain future milestones.
+The research registry, role-scoped initial practices and Design CEO pilot sequence are described in [Intelligence Library](docs/intelligence-library.md).

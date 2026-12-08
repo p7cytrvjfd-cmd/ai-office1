@@ -3,7 +3,7 @@ import argparse
 import json
 
 from .core import CompanyOS
-from .gateway import Gateway, GatewayError, OpenAIChat, Request
+from .gateway import Gateway, GatewayError, configured_gateway, Request
 
 
 INSTRUCTIONS = (
@@ -49,12 +49,13 @@ def inspect_submission(company: CompanyOS, gateway: Gateway, actor: str, task_id
         request = Request(model, INSTRUCTIONS, json.dumps({"goal": task["goal"], "artifact": artifact},
                                                           ensure_ascii=False))
         request.validate()
+        route = model if gateway.provider_name == "openai" else f"{gateway.provider_name}:{model}"
         existing = db.execute("SELECT * FROM advisory_reviews WHERE submission=?", (submission,)).fetchone()
         if existing:
-            if existing["status"] == "complete" and existing["model"] == model:
+            if existing["status"] == "complete" and existing["model"] == route:
                 return json.loads(existing["finding"])
             raise GatewayError("Submission already has an audit request. Inspect its recorded status.")
-        db.execute("INSERT INTO advisory_reviews VALUES(?,?,'in_flight',NULL)", (submission, model))
+        db.execute("INSERT INTO advisory_reviews VALUES(?,?,'in_flight',NULL)", (submission, route))
         company._event(task_id, actor, "audit.requested", {"submission": submission, "model": model})
 
     reply = None
@@ -84,11 +85,12 @@ def main():
     parser = argparse.ArgumentParser(description="Send the selected text artifact for one advisory model review")
     for name in ("db", "task", "submission", "model"):
         parser.add_argument("--" + name, required=True)
+    parser.add_argument("--provider", choices=("openai", "openrouter"), default="openai")
     parser.add_argument("--allow-provider-calls", required=True, action="store_true")
     args = parser.parse_args()
     company = CompanyOS(args.db)
     try:
-        finding = inspect_submission(company, Gateway(OpenAIChat()), "auditor",
+        finding = inspect_submission(company, configured_gateway(args.provider), "auditor",
                                      args.task, args.submission, args.model)
         print(json.dumps(finding, indent=2))
     finally:

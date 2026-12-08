@@ -5,7 +5,8 @@ from dataclasses import asdict, dataclass
 
 from .core import CompanyOS, EMPLOYEES
 from .decision import Brief, DECISION_INSTRUCTIONS
-from .gateway import Gateway, GatewayError, OpenAIChat, Request
+from .gateway import Gateway, GatewayError, configured_gateway, Request
+from .library import council_practices
 
 CEOS = ("dev-ceo", "design-ceo")
 MANDATE = {
@@ -61,6 +62,9 @@ class Council:
             CREATE TABLE IF NOT EXISTS council_briefs(
                 task_id TEXT PRIMARY KEY REFERENCES councils(task_id), brief TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS council_practices(
+                task_id TEXT PRIMARY KEY REFERENCES councils(task_id), snapshot TEXT NOT NULL
+            );
         """)
 
     def run(self, task_id, dev_model, design_model, *, brief=None):
@@ -69,12 +73,17 @@ class Council:
         models = dict(zip(CEOS, (dev_model, design_model)))
         if any(not isinstance(m, str) or not m.strip() or len(m) > 200 for m in models.values()):
             raise ValueError("Both CEO models are required")
-        routes = json.dumps(models)
+        routes = json.dumps(models if self.gateway.provider_name == "openai" else
+                            {**models, "provider": self.gateway.provider_name})
         with self.company._transaction():
             task = self.company.task(task_id)
             created = self.db.execute("INSERT OR IGNORE INTO councils VALUES(?,?,'ready')", (task_id, routes))
             if created.rowcount and brief is not None:
                 self.db.execute("INSERT INTO council_briefs VALUES(?,?)", (task_id, json.dumps(asdict(brief))))
+                self.db.execute("INSERT INTO council_practices VALUES(?,?)",
+                                (task_id, json.dumps(council_practices())))
+            snapshot = self.db.execute("SELECT snapshot FROM council_practices WHERE task_id=?", (task_id,)).fetchone()
+            practices = json.loads(snapshot[0]) if snapshot else {}
             record = self.db.execute("SELECT brief FROM council_briefs WHERE task_id=?", (task_id,)).fetchone()
             frozen = Brief.parse(json.loads(record[0])) if record else None
             if brief is not None and brief != frozen:
@@ -104,6 +113,8 @@ class Council:
             context = {"goal": task["goal"]}
             if brief is not None:
                 context["brief"] = asdict(brief)
+            if actor in practices:
+                context["office_practice"] = practices[actor]
             if turn >= 2:
                 context["initial_positions"] = {r["actor"]: json.loads(r["position"]) for r in turns[:2]}
             phase = ("Provide an independent initial proposal. Set accepts_pair to false."
@@ -153,12 +164,13 @@ def main():
     parser = argparse.ArgumentParser(description="Run a four-turn paid CEO consultation on an existing task")
     for name in ("db", "task", "dev-model", "design-model"):
         parser.add_argument("--" + name, required=True)
+    parser.add_argument("--provider", choices=("openai", "openrouter"), default="openai")
     parser.add_argument("--allow-provider-calls", required=True, action="store_true")
     parser.add_argument("--brief", help="UTF-8 JSON file with approved facts and options")
     args = parser.parse_args()
     company = CompanyOS(args.db)
     try:
-        council = Council(company, Gateway(OpenAIChat()))
+        council = Council(company, configured_gateway(args.provider))
         brief = None
         if args.brief:
             with open(args.brief, encoding="utf-8") as stream:

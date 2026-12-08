@@ -5,7 +5,7 @@ from unittest.mock import Mock, patch
 
 from ai_office import CompanyOS
 from ai_office.council import Council
-from ai_office.gateway import Gateway, GatewayError, OpenAIChat, RateLimited, Reply, Request
+from ai_office.gateway import Gateway, GatewayError, OpenAIChat, RateLimited, Reply, Request, configured_gateway
 
 
 class CouncilTests(unittest.TestCase):
@@ -109,6 +109,25 @@ class GatewayTests(unittest.TestCase):
             Gateway(provider, retries=1).complete(self.request)
         self.assertEqual(provider.complete.call_count, 2)
         sleep.assert_called_once()
+
+    @patch.dict(os.environ, {"OPENROUTER_API_KEY": "router-test", "OPENAI_API_KEY": "other-test"})
+    @patch("ai_office.gateway.HTTPSConnection")
+    def test_openrouter_route(self, connection):
+        conn = connection.return_value
+        conn.getresponse.return_value.status = 200
+        conn.getresponse.return_value.read.return_value = json.dumps({
+            "model": "vendor/model", "choices": [{"finish_reason": "stop", "message": {"content": "ok"}}],
+            "usage": {"prompt_tokens": 7, "completion_tokens": 1},
+        }).encode()
+        gateway = configured_gateway("openrouter")
+        self.assertEqual(gateway.complete(self.request), Reply("vendor/model", "ok", 7, 1))
+        connection.assert_called_once_with("openrouter.ai", timeout=30)
+        method, endpoint, raw, headers = conn.request.call_args.args
+        self.assertEqual((method, endpoint), ("POST", "/api/v1/chat/completions"))
+        self.assertEqual(headers["Authorization"], "Bearer router-test")
+        self.assertEqual(json.loads(raw)["max_tokens"], 24)
+        with patch.dict(os.environ, {"OPENROUTER_API_KEY": ""}), self.assertRaises(GatewayError):
+            configured_gateway("openrouter")
 
     @patch.dict(os.environ, {"OPENAI_API_KEY": "test-only"})
     @patch("ai_office.gateway.HTTPSConnection")

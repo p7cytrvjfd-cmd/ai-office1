@@ -74,6 +74,8 @@ def architecture():
          "Сверяет байты при чтении и положительном вердикте. При завершении проверяет также хеш из вердикта."),
         ("provider", "OpenAI Chat", "system", 3, "ai_office.gateway.OpenAIChat",
          "Внешний HTTPS-адаптер. Ключ задаётся в окружении. Наличие интеграции не означает активный запрос."),
+        ("openrouter", "OpenRouter", "system", 3, "ai_office.gateway.OpenRouterChat",
+         "Отдельный ключ и выбранная оператором модель. Подключается через --provider openrouter."),
     ]
     for key, title, kind, column, source, purpose in components:
         g.node(key, title, kind, column, {"Назначение": purpose, "Исходный код": source})
@@ -83,6 +85,7 @@ def architecture():
         ("council","sqlite","ходы и события"), ("audit","sqlite","заключения"),
         ("council","gateway","вывод модели"), ("audit","gateway","вывод модели"),
         ("audit","artifact","чтение версии"), ("gateway","provider","HTTPS"),
+        ("gateway","openrouter","HTTPS"),
     ]:
         g.edge(source, target, label)
     return g.result()
@@ -118,8 +121,14 @@ def task_graph(company, task_id):
                 for fact_id, statement in brief["facts"].items():
                     fact = g.node("fact/" + fact_id, fact_id, "fact", 4, {"Факт из задания": statement})
                     g.edge(council, fact, "условие")
+            practices = {}
+            if "council_practices" in tables:
+                snapshot = company.db.execute("SELECT snapshot FROM council_practices WHERE task_id=?", (task_id,)).fetchone()
+                practices = json.loads(snapshot[0]) if snapshot else {}
             for row in company.db.execute("SELECT * FROM council_turns WHERE task_id=? ORDER BY turn", (task_id,)):
                 data = dict(row)
+                if row["actor"] in practices:
+                    data["Методика сотрудника"] = practices[row["actor"]]
                 turn = data["turn"]
                 data["position"] = json.loads(data["position"]) if data["position"] else None
                 phase = "Предложение" if turn < 2 else "Рецензия"

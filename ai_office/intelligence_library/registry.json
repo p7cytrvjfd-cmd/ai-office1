@@ -1,0 +1,325 @@
+{
+  "groups": [
+    "Визуальный интеллект",
+    "Методы работы CEO",
+    "Профессиональные инструкции",
+    "Дизайнерские паки",
+    "Управление разработкой",
+    "Память компании",
+    "Обучение и оценка",
+    "Исполнение"
+  ],
+  "sources": [
+    {
+      "name": "UI/UX Pro Max",
+      "url": "https://github.com/nextlevelbuilder/ui-ux-pro-max-skill",
+      "groups": [
+        0
+      ],
+      "pilot": "Проверить подбор типографики и цветов для конкретной дизайн-задачи.",
+      "rank": 4,
+      "priority": 96
+    },
+    {
+      "name": "Anthropic Skills",
+      "url": "https://github.com/anthropics/skills",
+      "groups": [
+        0
+      ],
+      "pilot": "Отобрать навыки frontend-design и webapp-testing для одной проверки интерфейса.",
+      "rank": 6,
+      "priority": 95
+    },
+    {
+      "name": "Awesome Claude Design Skills",
+      "url": "https://github.com/zhuyansen/awesome-claude-design-skills",
+      "groups": [
+        0
+      ],
+      "pilot": "Искать источники для Design Scout."
+    },
+    {
+      "name": "Agency Skills",
+      "url": "https://github.com/bestagentkits/agency-skills",
+      "groups": [
+        0
+      ],
+      "pilot": "Сравнить рабочие процедуры специалистов."
+    },
+    {
+      "name": "DSPy",
+      "url": "https://github.com/stanfordnlp/dspy",
+      "groups": [
+        1
+      ],
+      "pilot": "Сравнить версии процесса принятия решений.",
+      "rank": 8,
+      "priority": 94
+    },
+    {
+      "name": "GEPA",
+      "url": "https://github.com/gepa-ai/gepa",
+      "groups": [
+        1
+      ],
+      "pilot": "Проверять изменения инструкций на отложенных задачах CEO Academy.",
+      "rank": 3,
+      "priority": 97
+    },
+    {
+      "name": "MAS-PromptBench",
+      "url": "https://github.com/juyangbai/MAS-PromptBench",
+      "groups": [
+        1
+      ],
+      "pilot": "Сравнить методики оценки двух независимых CEO."
+    },
+    {
+      "name": "System Design Primer",
+      "url": "https://github.com/donnemartin/system-design-primer",
+      "groups": [
+        1
+      ],
+      "pilot": "Готовить архитектурные альтернативы для Development CEO."
+    },
+    {
+      "name": "Awesome Agent Harnesses",
+      "url": "https://github.com/Anandesh-Sharma/awesome-agent-harnesses",
+      "groups": [
+        1
+      ],
+      "pilot": "Изучать способы ограничения и наблюдения за агентами."
+    },
+    {
+      "name": "Superpowers",
+      "url": "https://github.com/obra/superpowers",
+      "groups": [
+        2,
+        4
+      ],
+      "pilot": "Испытать цикл планирования, реализации и проверки.",
+      "rank": 2,
+      "priority": 97
+    },
+    {
+      "name": "Agent Skills — Addy Osmani",
+      "url": "https://github.com/addyosmani/agent-skills",
+      "groups": [
+        2
+      ],
+      "pilot": "Подобрать инженерные практики для исполнителя.",
+      "rank": 11,
+      "priority": 92
+    },
+    {
+      "name": "Agency Agents",
+      "url": "https://github.com/msitarzewski/agency-agents",
+      "groups": [
+        2
+      ],
+      "pilot": "Сравнить профессиональные профили с пятью ролями Company OS.",
+      "rank": 1,
+      "priority": 98
+    },
+    {
+      "name": "Awesome Coding Agent Skills",
+      "url": "https://github.com/Abdalkaderdev/awesome-coding-agent-skills",
+      "groups": [
+        2
+      ],
+      "pilot": "Искать инженерные навыки для предметных задач."
+    },
+    {
+      "name": "Awesome Agent Skills",
+      "url": "https://github.com/uhub/awesome-agent-skills",
+      "groups": [
+        2
+      ],
+      "pilot": "Искать кандидатов для профессиональной библиотеки."
+    },
+    {
+      "name": "Taste Skill",
+      "url": "https://github.com/Leonxlnx/taste-skill",
+      "groups": [
+        3
+      ],
+      "pilot": "Проверить работу с референсом и художественным направлением.",
+      "rank": 5,
+      "priority": 96
+    },
+    {
+      "name": "Impeccable",
+      "url": "https://github.com/pbakaus/impeccable",
+      "groups": [
+        3
+      ],
+      "pilot": "Оценить конкретность замечаний по снимкам интерфейса.",
+      "rank": 7,
+      "priority": 95
+    },
+    {
+      "name": "Awesome DESIGN.md",
+      "url": "https://github.com/VoltAgent/awesome-design-md",
+      "groups": [
+        3
+      ],
+      "pilot": "Сопоставить описания дизайн-систем с наблюдаемыми решениями.",
+      "rank": 10,
+      "priority": 93
+    },
+    {
+      "name": "Design Resources for Developers",
+      "url": "https://github.com/bradtraversy/design-resources-for-developers",
+      "groups": [
+        3
+      ],
+      "pilot": "Найти ресурсы с подходящими условиями использования."
+    },
+    {
+      "name": "GStack",
+      "url": "https://github.com/garrytan/gstack",
+      "groups": [
+        4
+      ],
+      "pilot": "Сверить процедуру ревью с журналом доказательств.",
+      "rank": 9,
+      "priority": 94
+    },
+    {
+      "name": "GitHub Spec Kit",
+      "url": "https://github.com/github/spec-kit",
+      "groups": [
+        4
+      ],
+      "pilot": "Связать спецификацию с критериями приёмки."
+    },
+    {
+      "name": "Promptfoo",
+      "url": "https://github.com/promptfoo/promptfoo",
+      "groups": [
+        4
+      ],
+      "pilot": "Сравнить результаты регрессии инструкций.",
+      "rank": 13,
+      "priority": 90
+    },
+    {
+      "name": "Graphiti",
+      "url": "https://github.com/getzep/graphiti",
+      "groups": [
+        5
+      ],
+      "pilot": "Испытать граф фактов с изменениями во времени.",
+      "rank": 12,
+      "priority": 91
+    },
+    {
+      "name": "Mem0",
+      "url": "https://github.com/mem0ai/mem0",
+      "groups": [
+        5
+      ],
+      "pilot": "Измерить точность извлечения профессиональной памяти."
+    },
+    {
+      "name": "Letta",
+      "url": "https://github.com/letta-ai/letta",
+      "groups": [
+        5
+      ],
+      "pilot": "Изучить сохранение состояния сотрудника."
+    },
+    {
+      "name": "MemEval",
+      "url": "https://github.com/ProsusAI/MemEval",
+      "groups": [
+        5
+      ],
+      "pilot": "Проверить извлечение, обновление и забывание фактов."
+    },
+    {
+      "name": "Agent Memory Techniques",
+      "url": "https://github.com/NirDiamant/Agent_Memory_Techniques",
+      "groups": [
+        5
+      ],
+      "pilot": "Сравнить методы памяти на общем наборе примеров."
+    },
+    {
+      "name": "OpenAI Skills",
+      "url": "https://github.com/openai/skills",
+      "groups": [
+        6
+      ],
+      "pilot": "Отобрать профильные навыки для пилота."
+    },
+    {
+      "name": "Prompts.chat",
+      "url": "https://github.com/f/prompts.chat",
+      "groups": [
+        6
+      ],
+      "pilot": "Изучить способы каталогизации версий инструкций."
+    },
+    {
+      "name": "Inspect AI",
+      "url": "https://github.com/UKGovernmentBEIS/inspect_ai",
+      "groups": [
+        6
+      ],
+      "pilot": "Оценить воспроизводимость экспериментов."
+    },
+    {
+      "name": "OpenHands Benchmarks",
+      "url": "https://github.com/OpenHands/benchmarks",
+      "groups": [
+        6
+      ],
+      "pilot": "Подобрать инженерную задачу с проверяемым результатом."
+    },
+    {
+      "name": "LangGraph",
+      "url": "https://github.com/langchain-ai/langgraph",
+      "groups": [
+        7
+      ],
+      "pilot": "Сравнить восстановление процесса с текущим SQLite runtime.",
+      "rank": 15,
+      "priority": 89
+    },
+    {
+      "name": "OpenHands SDK",
+      "url": "https://github.com/OpenHands/software-agent-sdk",
+      "groups": [
+        7
+      ],
+      "pilot": "Проверить изолированную реализацию одного изменения.",
+      "rank": 14,
+      "priority": 90
+    },
+    {
+      "name": "Playwright MCP",
+      "url": "https://github.com/microsoft/playwright-mcp",
+      "groups": [
+        7
+      ],
+      "pilot": "Проверить браузерный сценарий и сохранение свидетельств."
+    },
+    {
+      "name": "GitHub MCP",
+      "url": "https://github.com/github/github-mcp-server",
+      "groups": [
+        7
+      ],
+      "pilot": "Оценить минимальный набор прав для репозитория."
+    },
+    {
+      "name": "BrowserGym",
+      "url": "https://github.com/ServiceNow/BrowserGym",
+      "groups": [
+        7
+      ],
+      "pilot": "Сравнить выполнение воспроизводимых браузерных заданий."
+    }
+  ]
+}

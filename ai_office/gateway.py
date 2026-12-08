@@ -43,10 +43,11 @@ class Provider(Protocol):
 
 
 class Gateway:
-    def __init__(self, provider: Provider, *, timeout=30, retries=0):
+    def __init__(self, provider: Provider, *, timeout=30, retries=0, provider_name="openai"):
         if not 0 < timeout <= 120 or type(retries) is not int or not 0 <= retries <= 2:
             raise ValueError("Invalid timeout or retry limit")
         self.provider = provider
+        self.provider_name = provider_name
         self.timeout = timeout
         self.retries = retries
 
@@ -63,22 +64,28 @@ class Gateway:
 
 class OpenAIChat:
     """Fixed HTTPS origin, no redirect following or credential forwarding."""
+    host = "api.openai.com"
+    endpoint = "/v1/chat/completions"
+    key_name = "OPENAI_API_KEY"
+    token_parameter = "max_completion_tokens"
+    options = {"store": False}
+
     def __init__(self):
-        self._key = os.environ.get("OPENAI_API_KEY", "").strip()
+        self._key = os.environ.get(self.key_name, "").strip()
         if not self._key:
-            raise GatewayError("OPENAI_API_KEY is required")
+            raise GatewayError(f"{self.key_name} is required")
 
     def complete(self, request: Request, timeout: float) -> Reply:
         body = json.dumps({
-            "model": request.model, "max_completion_tokens": request.max_tokens,
-            "store": False, "messages": [
+            "model": request.model, self.token_parameter: request.max_tokens,
+            **self.options, "messages": [
                 {"role": "system", "content": request.system},
                 {"role": "user", "content": request.prompt},
             ],
         })
-        connection = HTTPSConnection("api.openai.com", timeout=timeout)
+        connection = HTTPSConnection(self.host, timeout=timeout)
         try:
-            connection.request("POST", "/v1/chat/completions", body, {
+            connection.request("POST", self.endpoint, body, {
                 "Content-Type": "application/json", "Authorization": "Bearer " + self._key,
             })
             response = connection.getresponse()
@@ -104,3 +111,18 @@ class OpenAIChat:
             raise GatewayError(f"Provider request failed ({type(exc).__name__})") from None
         finally:
             connection.close()
+
+
+class OpenRouterChat(OpenAIChat):
+    host = "openrouter.ai"
+    endpoint = "/api/v1/chat/completions"
+    key_name = "OPENROUTER_API_KEY"
+    token_parameter = "max_tokens"
+    options = {"provider": {"allow_fallbacks": False, "require_parameters": True}}
+
+
+def configured_gateway(name):
+    providers = {"openai": OpenAIChat, "openrouter": OpenRouterChat}
+    if name not in providers:
+        raise ValueError("Unknown inference provider")
+    return Gateway(providers[name](), provider_name=name)

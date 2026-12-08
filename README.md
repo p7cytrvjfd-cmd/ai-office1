@@ -85,3 +85,9 @@ python -m ai_office.evaluate score --db evaluation.db
 ```
 
 The run uses two independent meetings (up to eight calls, zero retries). The second command reads persisted answers without provider access. The evaluator checks whether each CEO independently selected the feasible option and cited the changing deployment fact in both cases. Missing pairs remain unscored. Read the actual tradeoffs and proposed experiments to judge their quality. This narrow public benchmark cannot establish general competence, creativity or improvement over a previous model.
+
+## Intelligence Library and OpenRouter
+
+In the owner portal, open «Библиотека» for the 35 research candidates, topic filters and the original top 15. New brief-enabled councils freeze one original AI Office practice for each CEO. See [library scope and experiments](docs/intelligence-library.md).
+
+The council, advisory audit and paired evaluation CLIs accept `--provider openrouter`. Set OPENROUTER_API_KEY in the process environment and pass explicit OpenRouter model IDs. The default provider remains OpenAI. The router adapter uses its own credential, a fixed HTTPS origin, explicit token limits and disabled fallback routing. Send only material approved for the selected provider. The paired evaluation may make eight requests on a fresh database. Check provider prices and quotas before authorizing a run.
