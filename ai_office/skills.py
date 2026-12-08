@@ -155,21 +155,24 @@ class SkillRegistry:
             return skill
 
     def propose(self,actor,skill,source_event,practice):
+        with self.company._transaction():
+            return self._propose(actor,skill,source_event,practice)
+
+    def _propose(self,actor,skill,source_event,practice):
         if not text_ok(practice,1800):
             raise ValueError("Bounded practice required")
-        with self.company._transaction():
-            s = self._skill(skill)
-            if actor not in ("owner",s["specialist"]):
-                raise PermissionError("Owner or scoped specialist required")
-            self._source(source_event,s)
-            base = self._version(s["active_version"],skill)
-            if digest(practice.strip()) == base["digest"]:
-                raise ValueError("Challenger must differ from baseline")
-            version = uuid4().hex
-            self.db.execute("INSERT INTO skill_versions VALUES(?,?,?,?,?,?)",
-                            (version,skill,base["id"],practice.strip(),digest(practice.strip()),source_event))
-            self._event(skill,actor,"skill.proposed",{"version":version,"baseline":base["id"],"source_event":source_event})
-            return version
+        s = self._skill(skill)
+        if actor not in ("owner",s["specialist"]):
+            raise PermissionError("Owner or scoped specialist required")
+        self._source(source_event,s)
+        base = self._version(s["active_version"],skill)
+        if digest(practice.strip()) == base["digest"]:
+            raise ValueError("Challenger must differ from baseline")
+        version = uuid4().hex
+        self.db.execute("INSERT INTO skill_versions VALUES(?,?,?,?,?,?)",
+                        (version,skill,base["id"],practice.strip(),digest(practice.strip()),source_event))
+        self._event(skill,actor,"skill.proposed",{"version":version,"baseline":base["id"],"source_event":source_event})
+        return version
 
     def plan(self,actor,skill,challenger,*,training,holdout,min_wins,max_total_micros,protocol):
         if actor != "owner":

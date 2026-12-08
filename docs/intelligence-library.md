@@ -39,3 +39,6 @@
 ## Implemented integrations
 
 GEPA 0.1.4 runs as a Python dependency in the opt-in CEO Academy. Superpowers verification-before-completion and Anthropic webapp-testing supply bounded text practices in the engineering and design CEO contexts respectively. These three entries carry an integration label in the portal. Other entries remain research candidates. See the Academy commands in README.md.
+
+## Research workflow pilot
+See [research-engine.md](research-engine.md) for read-only public GitHub discovery, pinned metadata, independent screening and the research-to-challenger handoff. Bundled candidates remain references, not installed tools.

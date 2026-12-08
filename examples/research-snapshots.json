@@ -1,0 +1,26 @@
+[
+  {
+    "repository": "UKGovernmentBEIS/inspect_ai",
+    "revision": "3ae201e09a36d1d270bdbdfe1f00f9724f0426da",
+    "license": "MIT",
+    "description": "Inspect: A framework for large language model evaluations",
+    "archived": false,
+    "observed_at": "2026-12-09T00:00:00+05:00"
+  },
+  {
+    "repository": "getzep/graphiti",
+    "revision": "73499b82056de97cb3359e1bd84c98696c7ef39b",
+    "license": "Apache-2.0",
+    "description": "Build Real-Time Knowledge Graphs for AI Agents",
+    "archived": false,
+    "observed_at": "2026-12-09T00:00:00+05:00"
+  },
+  {
+    "repository": "gepa-ai/gepa",
+    "revision": "ce5b0d6e3d6af6c6dbec6de2c54536bbb961d309",
+    "license": "MIT",
+    "description": "Optimize prompts, code, and more with AI-powered Reflective Optimization",
+    "archived": false,
+    "observed_at": "2026-12-09T00:00:00+05:00"
+  }
+]

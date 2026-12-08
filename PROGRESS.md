@@ -97,3 +97,6 @@ Added project-and-specialist-scoped skill baselines, evidence-linked challengers
 
 ## Experiment Laboratory checkpoint
 Added scene-contract offline paired evaluator, atomic experiment submission, stored raw evidence and reproduction at native-protocol report registration/promotion. Four isolated evaluator tests passed against copied dependency functions; two integration tests authored, not executed. Full repository clone remains DNS-blocked. Fixture outcomes are not model performance evidence. No paid calls, actual model experiment or Blender render. See docs/experiment-lab.md.
+
+## Research Intelligence checkpoint
+Added public fixed-host GitHub discovery/pinning client, immutable project-scoped snapshots, auditor screening and atomic research hypothesis-to-skill-candidate linkage. Three example snapshots obtained from actual GitHub connector metadata/commit reads (Inspect AI, Graphiti, GEPA); no external code installed. Five regression tests authored, not executed. Local clone still DNS-blocked; runtime network client not exercised live. No autonomous research, paper scout, automated license/security assessment or paid calls. See docs/research-engine.md.
