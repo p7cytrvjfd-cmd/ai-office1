@@ -154,3 +154,6 @@ Added explicit brand brief, frozen aggregate research plan with cohort hash, exa
 
 ## Performance Intelligence checkpoint
 Added preregistered owned-media paired pilot, exact approved artifact and media binding, measured arm validation, fixed-age view outcomes, separate auditor review, source lifecycle and Command Center 13. Five integration tests authored including full fixture dispatch-to-reviewed-outcome flow. Prior CI 48184407786: 210 discovered, 205 passed, 5 skipped. No live inference, final video production or publication. See docs/performance.md.
+
+## Verified Alpha 0.1 checkpoint and next handoff
+GitHub Actions 48186883086 (job 147904169906), code commit 3be1bde1d0099ec89f816cd295cb3921b61f2d1e: 215 tests discovered, 210 passed, 5 skipped, Python compile and JS syntax successful. All five performance tests passed, including fixture-based integrated routing/dispatch/worker/budget/approval/measurement workflow. Skips: three FFmpeg media tests, opt-in browser test, opt-in paid provider test. No actual external publication or live paid provider in this build. New priority: real bounded Execution Layer using existing workspace and review infrastructure. See docs/CODEX_HANDOFF.md for current engineering context. Handoff update is docs only.

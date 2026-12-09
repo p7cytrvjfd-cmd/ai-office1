@@ -12,8 +12,8 @@ Read PROJECT_CONTEXT.md, docs/architecture.md, ROADMAP.md, PROGRESS.md and DECIS
 - Real execution evidence is mandatory. A mock can test interfaces but cannot be presented as working intelligence. Do not claim autonomy, learning, visual QA or integrations until validated.
 - Record decisions, alternatives, rationale and evidence in DECISIONS.md; update PROGRESS.md with actual results, test commands and limitations. Distinguish proposals from implementations.
 
-## First assignment
-Audit current CompanyOS state machine and tests. Establish actual baseline. Implement a provider-neutral LLM Gateway with a typed request/response contract, explicit model selection, timeouts, bounded retries, usage accounting and fail-closed configuration. Use a fake provider only for deterministic tests; implement a real provider adapter with opt-in integration tests requiring credentials. Do not assume a ChatGPT subscription provides API credits or reuse subscription tokens without a documented supported integration. Then build employee runtime and independent CEO proposals with a bounded negotiation workflow. Maintain owner and auditor gates. See ROADMAP.md for acceptance criteria.
+## Current assignment — Execution Layer
+Read [docs/CODEX_HANDOFF.md](docs/CODEX_HANDOFF.md) first for the latest owner direction, verified checkpoint, module map and acceptance criteria. The older planning documents describe the target architecture and historical milestones; the current handoff supersedes their obsolete next-step instructions. Do not rebuild the existing gateway or queue. Audit and extend the current implementation. Keep the work in the existing development branch or a clearly scoped child branch. Do not overwrite parallel work.
 
 ## ORDO product direction
 For all UI, graph, motion and media work, also read docs/ORDO_CREATIVE_CONTEXT.md. Preserve approved design and melody. The original Creative Handoff archive is held separately by the owner; do not fabricate missing source assets. Use the supervised batch compiler as the preproduction starting point, then add bounded execution adapters and budgets before any automatic rendering or paid calls.
