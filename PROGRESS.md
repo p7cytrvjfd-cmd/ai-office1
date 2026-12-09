@@ -157,3 +157,8 @@ Added preregistered owned-media paired pilot, exact approved artifact and media 
 
 ## Verified Alpha 0.1 checkpoint and next handoff
 GitHub Actions 48186883086 (job 147904169906), code commit 3be1bde1d0099ec89f816cd295cb3921b61f2d1e: 215 tests discovered, 210 passed, 5 skipped, Python compile and JS syntax successful. All five performance tests passed, including fixture-based integrated routing/dispatch/worker/budget/approval/measurement workflow. Skips: three FFmpeg media tests, opt-in browser test, opt-in paid provider test. No actual external publication or live paid provider in this build. New priority: real bounded Execution Layer using existing workspace and review infrastructure. See docs/CODEX_HANDOFF.md for current engineering context. Handoff update is docs only.
+
+## Execution Layer — workspace admission
+Audited Alpha 0.1 at 6ea0284. The first Windows run exposed a ledger test teardown failure (open database handles). Corrected cleanup order. Added workspace CLI preview and exact owner-authorized job claims, approved dependency handoff, project ledger reservation and resolved-model checks. Six regressions cover scope mismatch, restart, duplicate calls, billing and model drift. The dispatcher still excludes workspace jobs.
+
+Local validation: python -m unittest discover -s tests -v with AI_OFFICE_TEST_BROWSER=1 and paid tests disabled: 221 discovered, 217 passed, four skipped (three FFmpeg, one live provider). Edge ran the mobile CSS regression. Python compilation, portal JS syntax and python -m ai_office passed. Inference and billing tests used fixtures. Docker, Podman and an installed WSL environment were unavailable. No general generated-code execution, live model calls or deployment in this checkpoint.

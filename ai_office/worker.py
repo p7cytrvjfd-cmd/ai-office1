@@ -31,6 +31,22 @@ ROLES = {
 }
 
 
+def approved_inputs(company, actor, task_id):
+    upstream = []
+    total = 0
+    for item in company.dependency_inputs(actor, task_id):
+        content = item.pop("content")
+        total += len(content)
+        if total > 48000 or b"\x00" in content:
+            raise ValueError("Dependency inputs exceed text worker limits")
+        try:
+            item["text"] = content.decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise ValueError("Dependency requires a non-text worker") from exc
+        upstream.append(item)
+    return upstream
+
+
 def execute_one(queue, gateway, actor, model, *, budget=None, job_id=None, route_guard=None, expected_model=None):
     if actor not in ROLES or not isinstance(model, str) or not model.strip() or len(model) > 200:
         raise ValueError("Select a registered specialist and explicit model")
@@ -45,18 +61,7 @@ def execute_one(queue, gateway, actor, model, *, budget=None, job_id=None, route
             previous = queue.company.read_artifact(actor, task["id"], job["previous_evidence"])[:10000]
             previous = (previous.decode("utf-8", errors="replace") if b"\x00" not in previous else
                         "Previous artifact is binary. Use the review notes.")
-        upstream = []
-        total = 0
-        for item in queue.company.dependency_inputs(actor, task["id"]):
-            content = item.pop("content")
-            total += len(content)
-            if total > 48000 or b"\x00" in content:
-                raise ValueError("Dependency inputs exceed text worker limits")
-            try:
-                item["text"] = content.decode("utf-8")
-            except UnicodeDecodeError as exc:
-                raise ValueError("Dependency requires a non-text worker") from exc
-            upstream.append(item)
+        upstream = approved_inputs(queue.company, actor, task["id"])
         scene_task = is_scene_task(queue.company, task["id"])
         system = SCENE_SYSTEM if scene_task else (ROLES[actor] + " Return one self-contained Markdown draft. Work only "
                           "from the provided task and context. List missing evidence explicitly. "

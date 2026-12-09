@@ -155,9 +155,12 @@ A workspace job captures only operator-selected UTF-8 files. The model returns e
 
 ```sh
 python -m ai_office.workspace --db office.db enqueue --task TASK_ID --root . --file ai_office/portal_assets/style.css
-python -m ai_office.workspace --db office.db run-one --actor engineer --allow-provider-calls
+python -m ai_office.workspace --db office.db preview --project PROJECT_ID --job JOB_ID --actor engineer
+python -m ai_office.workspace --db office.db run-one --project PROJECT_ID --job JOB_ID --actor engineer --approve-sha256 PLAN_SHA256 --allow-provider-calls
 python -m ai_office.workspace --db office.db export --task TASK_ID --submission VERSION_ID --directory .
 ```
+
+The local owner runs preview after all prerequisites are approved. JOB_ID comes from enqueue. Review file paths and digests, the linked approved versions, expected model and browser profile before using the returned sha256. Configure the project budget first (see docs/budget.md). Use identical --model and --resolved-model options on both commands if the provider resolves an alias. The approval covers disclosure of the selected sources, goal, project brief, review comments and full approved text dependencies to OpenRouter. The request is limited to 18,000 UTF-8 bytes including instructions. Each job can reserve one attempt. A changed scope needs a new preview.
 
 Queue ownership and reviewer approval use the same task lifecycle as the text worker. To attach the output of a trusted external check to the current version, use workspace record-check with --task, --submission, --name, --outcome and --report. The check is attributed to the operator. The workspace worker parses supported file formats without running generated code.
 
@@ -167,7 +170,8 @@ Choose a profile when queuing the job. After the worker saves the submission, it
 
 ```sh
 python -m ai_office.workspace --db office.db enqueue --task TASK_ID --root . --file ai_office/portal_assets/style.css --check portal-project-focus
-python -m ai_office.workspace --db office.db run-one --actor engineer --allow-provider-calls
+python -m ai_office.workspace --db office.db preview --project PROJECT_ID --job JOB_ID --actor engineer
+python -m ai_office.workspace --db office.db run-one --project PROJECT_ID --job JOB_ID --actor engineer --approve-sha256 PLAN_SHA256 --allow-provider-calls
 python -m ai_office.workspace --db office.db check --task TASK_ID --submission VERSION_ID --profile portal-project-focus
 ```
 

@@ -1,3 +1,4 @@
+from contextlib import ExitStack
 import tempfile
 from pathlib import Path
 import unittest
@@ -96,10 +97,10 @@ class BudgetTests(unittest.TestCase):
         self.assertTrue(status["blocked"])
 
     def test_durable_reservation_and_duplicate_attempt(self):
-        with tempfile.TemporaryDirectory() as temp:
+        with tempfile.TemporaryDirectory() as temp, ExitStack() as connections:
             path = str(Path(temp)/"ledger.db")
             first = CompanyOS(path)
-            self.addCleanup(first.close)
+            connections.callback(first.close)
             project = first.create_project("owner","Durable")
             queue = JobQueue(first)
             ledger = BudgetLedger(first)
@@ -109,7 +110,7 @@ class BudgetTests(unittest.TestCase):
             queue.claim("engineer","fixture","model")
             ledger.reserve(task,job,"fixture","model")
             second = CompanyOS(path)
-            self.addCleanup(second.close)
+            connections.callback(second.close)
             other = BudgetLedger(second)
             self.assertTrue(other.status("owner",project)["blocked"])
             with self.assertRaises(BudgetError):
