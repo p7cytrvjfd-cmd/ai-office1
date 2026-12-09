@@ -19,6 +19,9 @@ function renderTasks() {
   for (const t of tasks) {
     const b = action(t.goal, () => load(t.id), "taskitem" + (t.id === taskId ? " active" : ""));
     b.append(el("small", states[t.state] || t.state));
+    for (const prerequisite of t["Блокирующие задачи"] || []) {
+      b.append(el("small", "Ждёт «" + prerequisite.goal + "»"));
+    }
     $("tasks").append(b);
   }
   if (!tasks.length) $("tasks").append(el("p", "Пока нет задач"));

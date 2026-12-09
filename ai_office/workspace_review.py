@@ -4,6 +4,7 @@ from contextlib import closing
 import json
 
 from .audit import parse_finding
+from .budget import BudgetError, BudgetLedger
 from .browser_checks import planned, recorded
 from .container_checks import PROFILE
 from .core import CompanyOS
@@ -17,8 +18,17 @@ INSTRUCTIONS = (
     "have executed any checks. Return only JSON with recommendation (supported, revise, insufficient), "
     "finding (specific reason, including the correction when needed), and quote. For supported quote "
     "a verbatim passage of a verification report that demonstrates the requested behavior. For revise "
-    "quote a diff or report. If evidence is missing use insufficient and an empty quote."
+    "quote a diff or report. For JSON reports, copy the exact text of a relevant summary value when present. "
+    "If evidence is missing use insufficient and an empty quote."
 )
+
+
+def response_format():
+    fields = {"recommendation": {"type": "string", "enum": ["supported", "revise", "insufficient"]},
+              "finding": {"type": "string"}, "quote": {"type": "string"}}
+    return {"type": "json_schema", "json_schema": {"name": "workspace_finding", "strict": True,
+            "schema": {"type": "object", "properties": fields, "required": list(fields),
+                       "additionalProperties": False}}}
 
 
 def packet(company, task_id, version):
@@ -55,7 +65,7 @@ def serialize(data):
     return json.dumps(data, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
 
-def review_workspace(company, gateway, task, version, model):
+def review_workspace(company, gateway, task, version, model, *, budget=None, expected_packet=None, excluded_model=None):
     with company._transaction():
         evidence = packet(company, task, version)
         profile = evidence.get("planned_container_check") or evidence.get("planned_browser_check")
@@ -63,6 +73,8 @@ def review_workspace(company, gateway, task, version, model):
             raise ValueError("Run the planned workspace check before requesting model review")
         prompt = serialize(evidence)
         digest = content_hash(prompt)
+        if expected_packet is not None and expected_packet != digest:
+            raise ValueError("Workspace audit evidence changed")
         request = Request(model, INSTRUCTIONS, prompt)
         request.validate()
         company.db.execute("""CREATE TABLE IF NOT EXISTS workspace_reviews(
@@ -78,11 +90,19 @@ def review_workspace(company, gateway, task, version, model):
         identity = {"packet_sha256": digest, "submission": version}
         company._event(task, "auditor", "workspace.review_requested",
                        {**identity, "provider": gateway.provider_name, "model": model})
+        attempt = "workspace-audit:" + digest
+        if budget is not None:
+            if gateway.retries:
+                raise BudgetError("Budgeted calls do not permit automatic retries")
+            budget.reserve(task, attempt, gateway.provider_name, model)
     usage = {}
     try:
-        reply = gateway.complete(request)
+        reply = (budget.complete_reserved(gateway, request, attempt) if budget is not None
+                 else gateway.complete(request))
         usage = {"resolved_model": reply.model, "input_tokens": reply.input_tokens,
                  "output_tokens": reply.output_tokens, "cost_usd": reply.cost_usd}
+        if reply.model == excluded_model:
+            raise GatewayError("Audit resolved to the specialist model")
         reports = [c["report"] for c in evidence["verification"]]
         excerpts = reports + [f["diff"] for f in evidence["files"]]
         finding = parse_finding(reply.text, "\n".join(excerpts))
@@ -138,8 +158,9 @@ def main():
             with company._transaction():
                 result = packet(company, args.task, args.submission)
         else:
-            gateway = configured_gateway(args.provider, response_format={"type": "json_object"})
-            result = review_workspace(company, gateway, args.task, args.submission, args.model)
+            gateway = configured_gateway(args.provider, response_format=response_format())
+            result = review_workspace(company, gateway, args.task, args.submission, args.model,
+                                      budget=BudgetLedger(company))
         print(json.dumps(result, ensure_ascii=True, indent=2))
 
 

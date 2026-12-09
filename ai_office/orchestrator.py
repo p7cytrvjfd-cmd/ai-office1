@@ -3,11 +3,14 @@ import argparse
 from contextlib import closing, nullcontext
 import json
 from uuid import uuid4
+from dataclasses import asdict
 
 from .skills import canonical, digest
 from .model_router import ModelRouter
 from .learning import LearningRuntime
 from .research_scheduler import ResearchScheduler, busy, _has_table
+from . import container_checks
+from .browser_checks import planned, recorded
 
 
 def initialize(db):
@@ -120,6 +123,136 @@ class Orchestrator:
             """,(state,canonical(result),ident)).rowcount:
                 raise ValueError("Dispatch attempt fenced")
 
+    def _workspace_plan(self, scope, approval, auditor, queue):
+        from . import workspace_review
+        from .workspace import _prepare, content_hash
+
+        db = self.db
+        if db.execute("SELECT 1 FROM dispatch_steps WHERE state='running'").fetchone():
+            return {"state": "blocked", "reason": "dispatcher_in_progress"}
+        row = db.execute("""SELECT w.*, p.project_id, c.profile FROM work_jobs w
+            JOIN project_tasks p ON p.task_id=w.task_id JOIN workspace_check_plans c ON c.job_id=w.id
+            WHERE w.id=?""", (scope.job,)).fetchone()
+        if not row or (row["project_id"], row["actor"], row["profile"]) != (
+                scope.project, scope.actor, container_checks.PROFILE):
+            raise ValueError("Select a project job with the container profile")
+        if not auditor.strip() or len(auditor) > 200 or auditor in {scope.model, scope.resolved_model}:
+            raise ValueError("Specify a distinct auditor model")
+        task = self.company.task(row["task_id"])
+        result = {"state": "ready", "scope": asdict(scope), "task": task["id"], "job": scope.job,
+                  "approval": approval, "auditor": auditor}
+        if row["status"] == "queued":
+            if not self.company.dependencies_ready(task["id"]):
+                return {**result, "state": "blocked", "reason": "dependencies_pending"}
+            plan, _, _ = _prepare(queue, scope)
+            if plan["sha256"] != approval:
+                raise ValueError("Workspace job no longer matches the approved preview")
+            return {**result, "action": "workspace_edit", "permission": "provider"}
+        if row["status"] != "submitted":
+            return {**result, "state": "blocked", "reason": "job_" + row["status"]}
+        version = row["submission"]
+        authorized = any(e["kind"] == "work.routed" and e["payload"].get("job") == scope.job
+                         and e["payload"].get("sha256") == approval
+                         and all(e["payload"].get(k) == v for k, v in asdict(scope).items())
+                         for e in self.company.events(task["id"]))
+        if not authorized:
+            raise ValueError("Submitted workspace job does not match the approved preview")
+        result["submission"] = version
+        if task["state"] != "review" or task["evidence"] != version:
+            return {**result, "state": "waiting", "task_state": task["state"]}
+        if planned(db, version) != container_checks.PROFILE:
+            raise ValueError("Container check changed")
+        check = recorded(db, task["id"], version, container_checks.PROFILE)
+        if not check:
+            return {**result, "action": "workspace_check", "permission": "container"}
+        if check["outcome"] == "failed":
+            return {**result, "action": "workspace_revision", "report_sha256": check["report_sha256"]}
+        packet = workspace_review.packet(self.company, task["id"], version)
+        fingerprint = content_hash(workspace_review.serialize(packet))
+        if _has_table(db, "workspace_reviews"):
+            prior = db.execute("SELECT status FROM workspace_reviews WHERE packet_sha256=?", (fingerprint,)).fetchone()
+            if prior:
+                return {**result, "state": "waiting", "reason": "audit_" + prior["status"]}
+        return {**result, "action": "workspace_audit", "permission": "provider", "packet_sha256": fingerprint}
+
+    def run_workspace(self, actor, scope, approval, auditor, *, allow_provider_calls=False,
+                      allow_container=False, max_steps=3, gateway_factory=None):
+        from . import workspace_review
+        from .budget import BudgetLedger
+        from .gateway import configured_gateway
+        from .jobs import JobQueue
+        from .workspace import run_authorized, workspace_schema
+
+        if actor != "owner":
+            raise PermissionError("Owner required")
+        if type(max_steps) is not int or not 1 <= max_steps <= 3:
+            raise ValueError("Select 1–3 workspace steps")
+        if any(type(flag) is not bool for flag in (allow_provider_calls, allow_container)):
+            raise ValueError("Explicit boolean permissions required")
+        queue = JobQueue(self.company)
+        budget = BudgetLedger(self.company)
+        def openrouter(format):
+            if gateway_factory is not None:
+                return gateway_factory("openrouter", response_format=format)
+            gateway = configured_gateway("openrouter", response_format=format)
+            gateway.provider.options["provider"] = {
+                "max_price": {"prompt": 2, "completion": 8},
+                "require_parameters": True, "allow_fallbacks": False,
+            }
+            return gateway
+
+        steps = []
+        for _ in range(max_steps):
+            with self.company._transaction():
+                plan = self._workspace_plan(scope, approval, auditor, queue)
+                if plan["state"] != "ready":
+                    steps.append(plan)
+                    break
+                permission = plan.get("permission")
+                if (permission == "provider" and not allow_provider_calls
+                        or permission == "container" and not allow_container):
+                    steps.append({**plan, "state": "blocked", "reason": permission + "_permission_required"})
+                    break
+                ident = uuid4().hex
+                self.db.execute("""INSERT INTO dispatch_steps(id,project_id,action,plan,plan_digest,state)
+                    VALUES(?,?,?,?,?,'running')""",
+                    (ident, scope.project, plan["action"], canonical(plan), digest(plan)))
+            action, task = plan["action"], plan["task"]
+            try:
+                if action == "workspace_edit":
+                    gateway = openrouter(workspace_schema())
+                    result = run_authorized(queue, gateway, scope, approval, allow_provider_calls=True)
+                    summary = {"submission": result["submission"]}
+                elif action == "workspace_check":
+                    result = container_checks.run_check(self.company, task, plan["submission"])
+                    summary = {"outcome": result["outcome"], "report_sha256": result["report_sha256"]}
+                elif action == "workspace_revision":
+                    with self.company._transaction():
+                        check = recorded(self.db, task, plan["submission"], container_checks.PROFILE)
+                        if (not check or check["outcome"] != "failed"
+                                or check["report_sha256"] != plan["report_sha256"]):
+                            raise ValueError("Container verdict changed")
+                        checks = json.loads(check["report"])["checks"]
+                        failures = "; ".join(f"{case['name']}: {case['error']}" for case in checks if not case["passed"])
+                        self.company._review("auditor", task, False, "Container check failed: " + failures,
+                                             plan["submission"])
+                    summary = {"outcome": "revision"}
+                else:
+                    gateway = openrouter(workspace_review.response_format())
+                    if gateway.provider_name != "openrouter":
+                        raise ValueError("Expected OpenRouter audit gateway")
+                    result = workspace_review.review_workspace(
+                        self.company, gateway, task, plan["submission"], auditor,
+                        budget=budget, expected_packet=plan["packet_sha256"], excluded_model=scope.resolved_model)
+                    summary = {"outcome": result["outcome"], "packet_sha256": result["packet_sha256"]}
+            except Exception as exc:
+                self._finish(ident, "failed", {"error": type(exc).__name__})
+                steps.append({"state": "failed", "action": action, "step": ident, "error": type(exc).__name__})
+                break
+            self._finish(ident, "completed", summary)
+            steps.append({"state": "completed", "action": action, "step": ident, "result": summary})
+        return {"project": scope.project, "job": scope.job, "steps": steps}
+
     def step(self,actor,project,*,allow_provider_calls=False,allow_render=False,allow_network=False,
              gateway_factory=None):
         from .render_queue import RenderQueue, execute_one as render_one
@@ -214,6 +347,7 @@ class Orchestrator:
 
 def main():
     from .core import CompanyOS
+    from .workspace import WorkspaceScope
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--db",required=True)
     sub=parser.add_subparsers(dest="command",required=True)
@@ -228,6 +362,14 @@ def main():
     p=sub.add_parser("recover")
     p.add_argument("--step",required=True)
     p.add_argument("--process-stopped",action="store_true",required=True)
+    p=sub.add_parser("workspace-run")
+    for name in ("project","job","model","auditor-model","approve-sha256"):
+        p.add_argument("--"+name,required=True)
+    p.add_argument("--actor",choices=("engineer","designer"),default="engineer")
+    p.add_argument("--resolved-model")
+    p.add_argument("--max-steps",type=int,default=3)
+    p.add_argument("--allow-provider-calls",action="store_true")
+    p.add_argument("--allow-container",action="store_true")
     args=parser.parse_args()
     with closing(CompanyOS(args.db)) as company:
         controller=Orchestrator(company)
@@ -235,6 +377,11 @@ def main():
             result=controller.run("owner",args.project,max_steps=args.max_steps,
                                   allow_provider_calls=args.allow_provider_calls,
                                   allow_render=args.allow_render,allow_network=args.allow_network)
+        elif args.command=="workspace-run":
+            scope=WorkspaceScope(args.project,args.job,args.actor,args.model,args.resolved_model or args.model)
+            result=controller.run_workspace("owner",scope,args.approve_sha256,args.auditor_model,
+                                            max_steps=args.max_steps,allow_provider_calls=args.allow_provider_calls,
+                                            allow_container=args.allow_container)
         elif args.command=="recover":
             controller.recover("owner",args.step,process_stopped=args.process_stopped)
             result={"abandoned":args.step}

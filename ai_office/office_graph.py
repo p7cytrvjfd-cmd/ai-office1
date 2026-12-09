@@ -57,6 +57,14 @@ def overview(company):
     tasks = [dict(row) for row in company.db.execute("""
         SELECT t.id,t.goal,t.assignee,t.state,a.project_id FROM tasks t
         LEFT JOIN project_tasks a ON a.task_id=t.id ORDER BY t.rowid DESC""")]
+    blockers = {}
+    for row in company.db.execute("""
+        SELECT d.task_id, t.id, t.goal FROM task_dependencies d JOIN tasks t ON t.id=d.prerequisite
+        WHERE t.state!='completed' ORDER BY t.rowid"""):
+        blockers.setdefault(row["task_id"], []).append({"id": row["id"], "goal": row["goal"]})
+    for task in tasks:
+        if task["id"] in blockers:
+            task["Блокирующие задачи"] = blockers[task["id"]]
     projects = [dict(row) for row in company.db.execute("SELECT id,name FROM projects ORDER BY name,id")]
     for task in tasks:
         key = g.node("task/" + task["id"], task["goal"], "task", 4, task)

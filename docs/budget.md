@@ -1,6 +1,6 @@
 # Supervised specialist inference budget
 
-All paid calls through the specialist worker CLI now require an owner-configured budget for the task's project. The existing internal execute_one function accepts a ledger; legacy internal calls without a ledger still exist for fixtures and compatibility. Do not expose them as autonomous execution entry points. The workspace run-one CLI also reserves against the exact project job. Council, academy, workspace review, advisory audit and footage entry points have separate spending behavior. This is not a universal billing cap.
+The specialist worker and workspace CLIs require an owner-configured project budget. Workspace editing reserves against the exact job. Workspace review reserves against the exact audit packet before inference. Internal fixtures can inject a gateway. Council, academy, advisory text audit and footage entry points have separate spending behavior.
 
 Use an existing owner-created project:
 

@@ -102,7 +102,9 @@ def measure(source):
             code, error, actual = run_case([*cli, "--config", config], source, statuses)
             if error is None and (actual != expected or any(type(v) is not int for v in actual.values())):
                 error = "incorrect counts"
-            checks.append({"name": name, "exit_code": code, "passed": error is None, "error": error})
+            summary = (f"{name}: total={expected['total']}, completed={expected['completed']}, "
+                       f"blocked={expected['blocked']} verified in Docker." if error is None else f"{name}: {error}.")
+            checks.append({"name": name, "exit_code": code, "passed": error is None, "error": error, "summary": summary})
     return {"image": IMAGE, "source_sha256": sha(source), "bootstrap_sha256": sha(BOOTSTRAP),
             "cases_sha256": sha(json.dumps(CASES)), "checks": checks}
 

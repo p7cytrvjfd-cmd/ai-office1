@@ -95,7 +95,7 @@ class BudgetLedger:
             self._event(project,"budget.configured",{"limit_micros":limit,"reserve_micros":reserve})
 
     def reserve(self, task, attempt, provider, model):
-        with self.company._transaction():
+        with (nullcontext() if self.db.in_transaction else self.company._transaction()):
             project = self.company.task_project(task)
             if not project:
                 raise BudgetError("Paid specialist jobs require a project")
@@ -115,7 +115,15 @@ class BudgetLedger:
                 SELECT task_id,project_id,state,provider,model FROM communication_turns WHERE id=?
             """,(attempt,)).fetchone()
             semantic = self.db.execute("SELECT * FROM semantic_video_runs WHERE id=?",(attempt,)).fetchone()
-            if semantic:
+            if attempt.startswith("workspace-audit:"):
+                review = self.db.execute("""SELECT t.id,t.state,t.evidence,r.submission,r.status,r.model,r.provider
+                    FROM workspace_reviews r JOIN submissions s ON s.id=r.submission
+                    JOIN tasks t ON t.id=s.task_id WHERE r.packet_sha256=?""",
+                    (attempt.removeprefix("workspace-audit:"),)).fetchone()
+                if not review or tuple(review) != (task,"review",review["submission"],review["submission"],
+                                                   "in_flight",model,provider):
+                    raise BudgetError("Active workspace audit claim required")
+            elif semantic:
                 if consultation or acquisition or job or hypothesis or (
                     semantic["task_id"],semantic["project_id"],semantic["state"],semantic["provider"],semantic["model"]
                 )!=(task,project,"running",provider,model):
@@ -234,6 +242,9 @@ class BudgetLedger:
         if gateway.retries != 0:
             raise BudgetError("Budgeted calls do not permit automatic retries")
         self.reserve(task,attempt,gateway.provider_name,request.model)
+        return self.complete_reserved(gateway, request, attempt)
+
+    def complete_reserved(self, gateway, request, attempt):
         try:
             reply = gateway.complete(request)
         except Exception as exc:
