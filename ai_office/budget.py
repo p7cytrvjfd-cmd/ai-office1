@@ -5,7 +5,7 @@ from decimal import Decimal, InvalidOperation, ROUND_CEILING
 import json
 
 from .core import CompanyOS
-from .gateway import GatewayError
+from .gateway import GatewayError, IncompleteReply
 
 MAX_MICROS = 1_000_000_000_000
 
@@ -247,6 +247,14 @@ class BudgetLedger:
     def complete_reserved(self, gateway, request, attempt):
         try:
             reply = gateway.complete(request)
+        except IncompleteReply as exc:
+            try:
+                charged = micros(exc.cost_usd)
+            except ValueError:
+                self.uncertain(attempt, "IncompleteReply:" + exc.reason)
+            else:
+                self.settle(attempt, charged)
+            raise
         except Exception as exc:
             self.uncertain(attempt,type(exc).__name__)
             raise

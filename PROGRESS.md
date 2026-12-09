@@ -182,3 +182,6 @@ Ran the full suite with Docker and Edge enabled. 227 discovered, 223 passed, fou
 The dispatcher now runs either portal CSS profile as a separate authorized stage and records the measured result under the submitted version. A passing report includes a literal summary for the auditor. A failed check returns the task with the viewport and failed condition.
 
 The real Edge regression exercised desktop and mobile widths, continuation after edit, owner review for the working CSS and revision for a mobile-only regression. Both models used test responses. The full Docker and Edge suite ran 228 tests. 224 passed and four were skipped (three FFmpeg and one paid provider). JavaScript syntax and workspace-run help passed. No paid requests were made.
+
+## Incomplete provider replies
+A live creative pilot exposed that incomplete provider replies were discarded together with the available termination reason and reported charge. The gateway now retains only diagnostic and billing metadata. The ledger settles a reported charge and otherwise retains the reservation. Partial creative output never becomes a submitted artifact. The offline suite ran 230 tests. 222 passed and eight opt-in tests were skipped.

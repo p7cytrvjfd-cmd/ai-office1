@@ -16,6 +16,16 @@ class RateLimited(GatewayError):
     pass
 
 
+class IncompleteReply(GatewayError):
+    """An unusable response can still have a provider-reported charge."""
+    def __init__(self, finish_reason, cost_usd):
+        self.reason = finish_reason if isinstance(finish_reason, str) and finish_reason in (
+            "length", "content_filter", "tool_calls", "error", "stop",
+        ) else "unknown"
+        self.cost_usd = cost_usd
+        super().__init__(f"Incomplete provider reply ({self.reason})")
+
+
 @dataclass(frozen=True)
 class Request:
     model: str
@@ -113,15 +123,26 @@ class OpenAIChat:
             if len(data) > 131072:
                 raise GatewayError("Oversize provider response")
             result = json.loads(data)
-            choice = result["choices"][0]
-            usage = result["usage"]
-            reply = Reply(result["model"], choice["message"]["content"],
-                          usage["prompt_tokens"], usage["completion_tokens"], usage.get("cost"))
-            if (choice["finish_reason"] != "stop" or not isinstance(reply.text, str)
+            if not isinstance(result, dict):
+                raise ValueError("Expected provider object")
+            usage = result.get("usage")
+            usage = usage if isinstance(usage, dict) else {}
+            choices = result.get("choices")
+            if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
+                raise IncompleteReply(None, usage.get("cost"))
+            choice = choices[0]
+            reason = choice.get("finish_reason")
+            if reason != "stop":
+                raise IncompleteReply(reason, usage.get("cost"))
+            message = choice.get("message")
+            content = message.get("content") if isinstance(message, dict) else None
+            reply = Reply(result.get("model"), content,
+                          usage.get("prompt_tokens"), usage.get("completion_tokens"), usage.get("cost"))
+            if (not isinstance(reply.text, str)
                     or not reply.text.strip() or not isinstance(reply.model, str)
                     or not reply.model.strip() or any(type(n) is not int or n < 0 for n in
                     (reply.input_tokens, reply.output_tokens))):
-                raise GatewayError("Incomplete provider reply or usage")
+                raise IncompleteReply(reason, reply.cost_usd)
             return reply
         except (OSError, HTTPException, ValueError, KeyError, IndexError, TypeError) as exc:
             raise GatewayError(f"Provider request failed ({type(exc).__name__})") from None

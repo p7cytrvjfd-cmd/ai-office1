@@ -6,7 +6,7 @@ from unittest.mock import Mock
 
 from ai_office.budget import BudgetLedger, BudgetError, micros
 from ai_office.core import CompanyOS
-from ai_office.gateway import Gateway, GatewayError, Reply
+from ai_office.gateway import Gateway, GatewayError, IncompleteReply, Reply
 from ai_office.jobs import JobQueue
 from ai_office.worker import execute_one
 
@@ -85,6 +85,18 @@ class BudgetTests(unittest.TestCase):
             self.run_job()
         self.provider.complete.assert_called_once()
         self.assertEqual(self.b.status("owner",self.project)["attempts"][0]["state"],"uncertain")
+
+    def test_truncated_reply_settles_known_charge_without_submitting_artifact(self):
+        self.configure()
+        task, job = self.task()
+        self.provider.complete.side_effect = IncompleteReply("length", .003)
+        with self.assertRaisesRegex(IncompleteReply, "length"):
+            self.run_job()
+        status = self.b.status("owner", self.project)
+        self.assertEqual(status["spent"], 3000)
+        self.assertEqual(status["held"], 0)
+        self.assertIsNone(self.c.task(task)["evidence"])
+        self.assertEqual(self.c.db.execute("SELECT status FROM work_jobs WHERE id=?", (job,)).fetchone()[0], "failed")
 
     def test_overrun_recorded_not_clamped(self):
         self.configure()

@@ -5,7 +5,7 @@ from unittest.mock import Mock, patch
 
 from ai_office import CompanyOS
 from ai_office.council import Council
-from ai_office.gateway import Gateway, GatewayError, OpenAIChat, RateLimited, Reply, Request, configured_gateway
+from ai_office.gateway import Gateway, GatewayError, IncompleteReply, OpenAIChat, RateLimited, Reply, Request, configured_gateway
 
 
 class CouncilTests(unittest.TestCase):
@@ -152,6 +152,21 @@ class GatewayTests(unittest.TestCase):
                 gateway.complete(self.request)
             self.assertNotIn("private detail", str(caught.exception))
         self.assertEqual(conn.close.call_count, 4)
+
+    @patch.dict(os.environ, {"OPENROUTER_API_KEY": "test-only"})
+    @patch("ai_office.gateway.HTTPSConnection")
+    def test_truncated_openrouter_response_exposes_only_reason_and_cost(self, connection):
+        response = connection.return_value.getresponse.return_value
+        response.status = 200
+        response.read.return_value = json.dumps({
+            "choices": [{"finish_reason": "length", "message": {"content": "private partial output"}}],
+            "usage": {"cost": .003},
+        }).encode()
+        with self.assertRaises(IncompleteReply) as caught:
+            configured_gateway("openrouter").complete(self.request)
+        self.assertEqual(caught.exception.reason, "length")
+        self.assertEqual(caught.exception.cost_usd, .003)
+        self.assertNotIn("private partial output", str(caught.exception))
 
     @unittest.skipUnless(os.getenv("AI_OFFICE_LIVE_TEST") == "1", "explicit paid-test opt-in required")
     def test_live_provider(self):
