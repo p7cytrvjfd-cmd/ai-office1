@@ -123,6 +123,15 @@ class BudgetLedger:
                 if not review or tuple(review) != (task,"review",review["submission"],review["submission"],
                                                    "in_flight",model,provider):
                     raise BudgetError("Active workspace audit claim required")
+            elif attempt.startswith("media-evidence-audit:"):
+                review = self.db.execute("""SELECT t.id,t.state,t.evidence,r.submission,r.status,r.model
+                    FROM advisory_reviews r JOIN submissions s ON s.id=r.submission
+                    JOIN tasks t ON t.id=s.task_id
+                    JOIN production_stages p ON p.task_id=t.id AND p.stage='concept'
+                    WHERE r.submission=?""", (attempt.removeprefix("media-evidence-audit:"),)).fetchone()
+                if not review or tuple(review) != (task,"review",review["submission"],review["submission"],
+                                                   "in_flight",f"{provider}:{model}"):
+                    raise BudgetError("Active media audit claim required")
             elif semantic:
                 if consultation or acquisition or job or hypothesis or (
                     semantic["task_id"],semantic["project_id"],semantic["state"],semantic["provider"],semantic["model"]

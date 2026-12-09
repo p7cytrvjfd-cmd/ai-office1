@@ -3,7 +3,7 @@ import argparse
 from contextlib import closing
 import json
 
-from .audit import parse_finding
+from .audit import parse_finding, response_format
 from .budget import BudgetError, BudgetLedger
 from .browser_checks import planned, recorded
 from .container_checks import PROFILE
@@ -21,14 +21,6 @@ INSTRUCTIONS = (
     "quote a diff or report. For JSON reports, copy the exact text of a relevant summary value when present. "
     "If evidence is missing use insufficient and an empty quote."
 )
-
-
-def response_format():
-    fields = {"recommendation": {"type": "string", "enum": ["supported", "revise", "insufficient"]},
-              "finding": {"type": "string"}, "quote": {"type": "string"}}
-    return {"type": "json_schema", "json_schema": {"name": "workspace_finding", "strict": True,
-            "schema": {"type": "object", "properties": fields, "required": list(fields),
-                       "additionalProperties": False}}}
 
 
 def packet(company, task_id, version):

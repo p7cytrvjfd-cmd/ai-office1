@@ -185,3 +185,8 @@ The real Edge regression exercised desktop and mobile widths, continuation after
 
 ## Incomplete provider replies
 A live creative pilot exposed that incomplete provider replies were discarded together with the available termination reason and reported charge. The gateway now retains only diagnostic and billing metadata. The ledger settles a reported charge and otherwise retains the reservation. Partial creative output never becomes a submitted artifact. The offline suite ran 230 tests. 222 passed and eight opt-in tests were skipped.
+
+## Dispatcher media concept review
+The existing dispatcher can now budget and invoke a distinct auditor for a batch concept and queue one revision with the grounded finding. The saved live pilot reached owner review through the dispatcher. Its first free-form citation failed validation. The replacement contract selected an exact source line. The live auditor accepted the concept despite its generic line-and-node reveal. That outcome demonstrates the handoff but exposes weak creative judgment. No downstream script, storyboard or render ran. The ledger recorded USD 0.009197 across the concept and both audit attempts.
+
+The offline regression suite ran 234 tests. 226 passed and eight were skipped. The focused tests verified the revision handoff and retry bound, the owner gate, budget denial and invalid evidence protection.

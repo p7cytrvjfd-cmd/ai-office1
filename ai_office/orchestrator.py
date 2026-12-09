@@ -31,7 +31,7 @@ class Orchestrator:
         self.router=ModelRouter(company)
         self.learning=LearningRuntime(company)
 
-    def _plan(self,project):
+    def _plan(self,project,media_auditor_model=None):
         db=self.db
         if not db.execute("SELECT 1 FROM projects WHERE id=?",(project,)).fetchone():
             raise KeyError(project)
@@ -65,6 +65,17 @@ class Orchestrator:
             SELECT 1 FROM inference_reservations WHERE project_id=? AND state!='settled' LIMIT 1
         """,(project,)).fetchone():
             return blocked("billing_review_required")
+        if media_auditor_model and _has_table(db, "production_stages"):
+            from .audit import media_review_available
+
+            candidates = db.execute("""SELECT t.id,t.evidence FROM production_stages s
+                JOIN production_batches b ON b.id=s.batch_id JOIN tasks t ON t.id=s.task_id
+                WHERE b.project_id=? AND s.stage='concept' AND t.state='review' AND t.evidence IS NOT NULL
+                ORDER BY t.rowid LIMIT 100""", (project,)).fetchall()
+            for candidate in candidates:
+                if media_review_available(db, candidate["evidence"]):
+                    return ready("media_audit", candidate["evidence"], "provider",
+                                 task=candidate["id"], model=media_auditor_model)
         # Only existing queued jobs are authorized. Never auto-enqueue a task or retry a failure.
         if _has_table(db,"work_jobs"):
             jobs=db.execute("""
@@ -266,14 +277,17 @@ class Orchestrator:
         return {"project": scope.project, "job": scope.job, "steps": steps}
 
     def step(self,actor,project,*,allow_provider_calls=False,allow_render=False,allow_network=False,
-             gateway_factory=None):
+             gateway_factory=None,media_auditor_model=None):
         from .render_queue import RenderQueue, execute_one as render_one
         if actor!="owner":
             raise PermissionError("Owner required")
         if any(type(v) is not bool for v in (allow_provider_calls,allow_render,allow_network)):
             raise ValueError("Explicit boolean permissions required")
+        if media_auditor_model is not None and (not isinstance(media_auditor_model, str)
+                or not media_auditor_model.strip() or len(media_auditor_model) > 200):
+            raise ValueError("Specify an explicit media auditor model")
         with self.company._transaction():
-            plan=self._plan(project)
+            plan=self._plan(project,media_auditor_model)
             if plan["state"]!="ready":
                 return plan
             if plan["permission"]=="provider" and not allow_provider_calls:
@@ -293,6 +307,21 @@ class Orchestrator:
                     raise ValueError("Route changed before execution")
                 result=self.router.execute(actor,key,allow_provider_calls=True,gateway_factory=gateway_factory)
                 summary={"job":key,"submission":result["submission"]} if result else {"state":"no_claim"}
+            elif action=="media_audit":
+                from .audit import inspect_submission, response_format
+                from .gateway import configured_gateway
+
+                if gateway_factory is None:
+                    gateway = configured_gateway("openrouter", response_format=response_format(media=True))
+                    gateway.provider.options["provider"] = {
+                        "max_price": {"prompt": 2, "completion": 8},
+                        "require_parameters": True, "allow_fallbacks": False,
+                    }
+                else:
+                    gateway = gateway_factory("openrouter")
+                result = inspect_submission(self.company, gateway, "auditor", plan["task"], key,
+                                            plan["model"], media_project=project)
+                summary = {"submission": key, "outcome": result["outcome"]}
             elif action=="render":
                 queue=RenderQueue(self.company)
                 result=render_one(queue,job_id=key,project_id=project)
@@ -315,7 +344,7 @@ class Orchestrator:
             return {"state":"failed","step":ident,"action":plan["action"],"error":type(exc).__name__}
 
     def run(self,actor,project,*,max_steps=1,allow_provider_calls=False,allow_render=False,
-            allow_network=False,gateway_factory=None):
+            allow_network=False,gateway_factory=None,media_auditor_model=None):
         if actor!="owner":
             raise PermissionError("Owner required")
         if type(max_steps) is not int or not 1<=max_steps<=20:
@@ -323,7 +352,8 @@ class Orchestrator:
         steps=[]
         for _ in range(max_steps):
             result=self.step(actor,project,allow_provider_calls=allow_provider_calls,
-                             allow_render=allow_render,allow_network=allow_network,gateway_factory=gateway_factory)
+                             allow_render=allow_render,allow_network=allow_network,gateway_factory=gateway_factory,
+                             media_auditor_model=media_auditor_model)
             steps.append(result)
             if result["state"]!="completed":
                 break
@@ -371,6 +401,7 @@ def main():
             p.add_argument("--allow-provider-calls",action="store_true")
             p.add_argument("--allow-render",action="store_true")
             p.add_argument("--allow-network",action="store_true")
+            p.add_argument("--media-auditor-model")
     p=sub.add_parser("recover")
     p.add_argument("--step",required=True)
     p.add_argument("--process-stopped",action="store_true",required=True)
@@ -389,7 +420,8 @@ def main():
         if args.command=="run":
             result=controller.run("owner",args.project,max_steps=args.max_steps,
                                   allow_provider_calls=args.allow_provider_calls,
-                                  allow_render=args.allow_render,allow_network=args.allow_network)
+                                  allow_render=args.allow_render,allow_network=args.allow_network,
+                                  media_auditor_model=args.media_auditor_model)
         elif args.command=="workspace-run":
             scope=WorkspaceScope(args.project,args.job,args.actor,args.model,args.resolved_model or args.model)
             result=controller.run_workspace("owner",scope,args.approve_sha256,args.auditor_model,
