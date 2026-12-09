@@ -135,9 +135,9 @@ def task_graph(company, task_id):
         if actor not in actors:
             person = EMPLOYEES.get(actor)
             manager = actor in MANAGERS
-            system = actor == "browser-runner"
-            actors[actor] = g.node("actor/" + actor, "Браузерные проверки" if system else NAMES.get(actor, actor),
-                                   person.role if person else ("manager" if manager else "system" if system else "owner"), 0, {"ID": actor})
+            runner = {"browser-runner": "Браузерные проверки", "container-runner": "Контейнерные проверки"}.get(actor)
+            actors[actor] = g.node("actor/" + actor, runner or NAMES.get(actor, actor),
+                                   person.role if person else ("manager" if manager else "system" if runner else "owner"), 0, {"ID": actor})
         return actors[actor]
 
     g.edge(actor_node(task["assignee"]), root, "исполняет")

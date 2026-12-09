@@ -329,7 +329,7 @@ class CompanyOS:
             if accepted:
                 profile = planned(self.db, submission)
                 if profile and (recorded(self.db, task_id, submission, profile) or {}).get("outcome") != "passed":
-                    raise ValueError("The planned browser check must pass before acceptance")
+                    raise ValueError("The planned workspace check must pass before acceptance")
                 metadata["sha256"] = self._verified_artifact(task_id, submission)["digest"]
         state = "awaiting_owner" if accepted else "revision"
         self.db.execute("UPDATE tasks SET state=?, review=? WHERE id=?", (state, reason, task_id))

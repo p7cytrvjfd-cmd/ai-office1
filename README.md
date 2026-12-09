@@ -183,6 +183,8 @@ The optional runner requires Node.js 20+ on PATH, the Playwright package resolva
 
 ### Independent workspace review
 
+For a Python execution example with a required container check, see [Container execution](docs/container-execution.md).
+
 Inspect the exact evidence locally before authorizing a model call. The packet contains the task goal, project brief, file diffs and hashes, format checks and full operator verification reports attached to the current version.
 
 ```text

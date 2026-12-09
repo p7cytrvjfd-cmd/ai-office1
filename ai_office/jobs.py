@@ -4,6 +4,7 @@ from uuid import uuid4
 
 from .core import CompanyOS
 from .browser_checks import CSS, PROFILES
+from .container_checks import PROFILE, SOURCE
 
 
 class JobQueue:
@@ -28,8 +29,12 @@ class JobQueue:
             return self._enqueue(task_id, snapshot=snapshot, check=check)
 
     def _enqueue(self, task_id, *, snapshot=None, check=None):
-        if check is not None and (check not in PROFILES or not snapshot or set(json.loads(snapshot)) != {CSS}):
-            raise ValueError("Select a registered profile and only the portal stylesheet")
+        if check is not None:
+            expected = CSS if check in PROFILES else SOURCE if check == PROFILE else None
+            if not expected or not snapshot or set(json.loads(snapshot)) != {expected}:
+                raise ValueError("Select a registered profile and its exact source file")
+            if check == PROFILE and not self.company.task_project(task_id):
+                raise ValueError("Container checks require a project")
         existing = self.db.execute(
             """SELECT id,(SELECT snapshot FROM workspace_jobs WHERE job_id=work_jobs.id) AS snapshot,
                (SELECT profile FROM workspace_check_plans WHERE job_id=work_jobs.id) AS profile

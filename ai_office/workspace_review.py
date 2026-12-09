@@ -5,6 +5,7 @@ import json
 
 from .audit import parse_finding
 from .browser_checks import planned, recorded
+from .container_checks import PROFILE
 from .core import CompanyOS
 from .gateway import GatewayError, Request, configured_gateway
 from .workspace import content_hash
@@ -35,7 +36,8 @@ def packet(company, task_id, version):
     files = [{k: f[k] for k in ("path", "base_sha256", "sha256", "diff", "checks")}
              for f in artifact["files"]]
     checks = []
-    for event in company.db.execute("""SELECT seq,payload FROM events WHERE task_id=? AND actor IN ('owner','browser-runner')
+    for event in company.db.execute("""SELECT seq,payload FROM events WHERE task_id=?
+            AND actor IN ('owner','browser-runner','container-runner')
             AND kind='workspace.check_recorded' ORDER BY seq""", (task_id,)):
         check = json.loads(event["payload"])
         if check["submission"] == version:
@@ -45,7 +47,7 @@ def packet(company, task_id, version):
     project = company.task_project(task_id)
     profile = planned(company.db, version)
     return {"task": task_id, "goal": task["goal"], "brief": project["brief"] if project else "",
-            **({"planned_browser_check": profile} if profile else {}),
+            **({"planned_container_check" if profile == PROFILE else "planned_browser_check": profile} if profile else {}),
             "submission": version, "artifact_sha256": row["digest"], "files": files, "verification": checks}
 
 
@@ -56,9 +58,9 @@ def serialize(data):
 def review_workspace(company, gateway, task, version, model):
     with company._transaction():
         evidence = packet(company, task, version)
-        profile = evidence.get("planned_browser_check")
+        profile = evidence.get("planned_container_check") or evidence.get("planned_browser_check")
         if profile and not recorded(company.db, task, version, profile):
-            raise ValueError("Run the planned browser check before requesting model review")
+            raise ValueError("Run the planned workspace check before requesting model review")
         prompt = serialize(evidence)
         digest = content_hash(prompt)
         request = Request(model, INSTRUCTIONS, prompt)

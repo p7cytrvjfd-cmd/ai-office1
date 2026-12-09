@@ -12,7 +12,7 @@ from tempfile import mkdtemp
 import tomllib
 
 from .core import CompanyOS
-from . import browser_checks
+from . import browser_checks, container_checks
 from .budget import BudgetLedger
 from .gateway import OpenAIChat, Request, configured_gateway
 from .jobs import JobQueue
@@ -230,7 +230,7 @@ def _execute_claim(queue, gateway, claimed, model, prepared=None, budget=None, r
         raise
     result = {"task": task["id"], "job": job["id"], "submission": version, **usage}
     profile = browser_checks.planned(queue.db, version)
-    if profile:
+    if profile in browser_checks.PROFILES:
         try:
             result["verification"] = browser_checks.run_check(queue.company, task["id"], version, profile)
         except (OSError, RuntimeError, ValueError, TimeoutError) as exc:
@@ -285,7 +285,8 @@ def main():
     enqueue.add_argument("--task", required=True)
     enqueue.add_argument("--root", required=True, type=Path)
     enqueue.add_argument("--file", action="append", required=True)
-    enqueue.add_argument("--check", choices=browser_checks.PROFILES)
+    profiles = (*browser_checks.PROFILES, container_checks.PROFILE)
+    enqueue.add_argument("--check", choices=profiles)
     runner = commands.add_parser("run-one")
     for command in (commands.add_parser("preview"), runner):
         command.add_argument("--actor", required=True, choices=ROLES)
@@ -308,7 +309,7 @@ def main():
     browser = commands.add_parser("check")
     browser.add_argument("--task", required=True)
     browser.add_argument("--submission", required=True)
-    browser.add_argument("--profile", required=True, choices=browser_checks.PROFILES)
+    browser.add_argument("--profile", required=True, choices=profiles)
     args = parser.parse_args()
     if args.command in ("preview", "run-one"):
         scope = WorkspaceScope(args.project, args.job, args.actor, args.model, args.resolved_model or args.model)
@@ -327,7 +328,10 @@ def main():
         elif args.command == "export":
             result = {"directory": str(export(company, args.task, args.submission, args.directory))}
         elif args.command == "check":
-            result = browser_checks.run_check(company, args.task, args.submission, args.profile)
+            if args.profile == container_checks.PROFILE:
+                result = container_checks.run_check(company, args.task, args.submission)
+            else:
+                result = browser_checks.run_check(company, args.task, args.submission, args.profile)
         else:
             with args.report.open("rb") as stream:
                 report = stream.read(16001).decode("utf-8")

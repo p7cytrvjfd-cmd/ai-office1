@@ -26,10 +26,18 @@ def planned(db, submission):
 
 
 def recorded(db, task, submission, profile):
-    row = db.execute("""SELECT payload FROM events WHERE task_id=? AND actor='browser-runner'
+    from .container_checks import PROFILE
+
+    actor = "container-runner" if profile == PROFILE else "browser-runner"
+    row = db.execute("""SELECT payload FROM events WHERE task_id=? AND actor=?
         AND kind='workspace.check_recorded' AND json_extract(payload,'$.submission')=?
-        AND json_extract(payload,'$.check')=? ORDER BY seq DESC LIMIT 1""", (task, submission, profile)).fetchone()
-    return json.loads(row[0]) if row else None
+        AND json_extract(payload,'$.check')=? ORDER BY seq DESC LIMIT 1""", (task, actor, submission, profile)).fetchone()
+    if not row:
+        return None
+    detail = json.loads(row[0])
+    if digest(detail["report"]) != detail["report_sha256"]:
+        raise ValueError("Damaged verification report")
+    return detail
 
 
 def measure(inputs):
