@@ -173,7 +173,7 @@ def preview(queue, scope):
         return _prepare(queue, scope)[0]
 
 
-def run_authorized(queue, gateway, scope, approved_sha256, *, allow_provider_calls=False):
+def run_authorized(queue, gateway, scope, approved_sha256, *, allow_provider_calls=False, run_browser_check=True):
     if allow_provider_calls is not True or gateway.provider_name != "openrouter":
         raise PermissionError("Explicit OpenRouter authorization required")
     budget = BudgetLedger(queue.company)
@@ -191,7 +191,8 @@ def run_authorized(queue, gateway, scope, approved_sha256, *, allow_provider_cal
                           job_id=scope.job, route_guard=guard)
     if not claimed:
         raise ValueError("Exact job is unavailable or still waiting for approval")
-    return _execute_claim(queue, gateway, claimed, scope.model, prepared, budget, scope.resolved_model)
+    return _execute_claim(queue, gateway, claimed, scope.model, prepared, budget, scope.resolved_model,
+                          run_browser_check=run_browser_check)
 
 
 def execute_workspace(queue, gateway, actor, model):
@@ -206,7 +207,8 @@ def execute_workspace(queue, gateway, actor, model):
     return _execute_claim(queue, gateway, claimed, model)
 
 
-def _execute_claim(queue, gateway, claimed, model, prepared=None, budget=None, resolved_model=None):
+def _execute_claim(queue, gateway, claimed, model, prepared=None, budget=None, resolved_model=None,
+                   *, run_browser_check=True):
     job, task, project = claimed
     usage = {"provider": gateway.provider_name, "model": model}
     try:
@@ -230,7 +232,7 @@ def _execute_claim(queue, gateway, claimed, model, prepared=None, budget=None, r
         raise
     result = {"task": task["id"], "job": job["id"], "submission": version, **usage}
     profile = browser_checks.planned(queue.db, version)
-    if profile in browser_checks.PROFILES:
+    if run_browser_check and profile in browser_checks.PROFILES:
         try:
             result["verification"] = browser_checks.run_check(queue.company, task["id"], version, profile)
         except (OSError, RuntimeError, ValueError, TimeoutError) as exc:

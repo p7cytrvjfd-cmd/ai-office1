@@ -78,6 +78,11 @@ async function main() {
           && ring.color === "rgb(168, 240, 206)", "expected solid 3px mint focus outline with 3px offset");
       }
     }
+    if (report.failures.length === 0) {
+      report.summary = focus
+        ? "At 1440px and 390px the project selector is reachable by Tab and shows a solid 3px mint outline with a 3px offset."
+        : "At 1440px and 390px the project selector is visible, reachable by Tab, and the page has no horizontal overflow.";
+    }
     process.stdout.write(JSON.stringify(report));
   } finally {
     await browser.close();

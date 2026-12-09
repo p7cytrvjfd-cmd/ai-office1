@@ -181,6 +181,8 @@ Both profiles render the bundled portal HTML with scripting disabled on an inter
 
 The optional runner requires Node.js 20+ on PATH, the Playwright package resolvable from the driver and its matching Chromium installation. An existing trusted Playwright installation can be selected by setting `AI_OFFICE_PLAYWRIGHT` to its absolute module directory. Use `AI_OFFICE_BROWSER_CHANNEL=msedge` or `chrome` for an installed branded browser. Keep the Chromium sandbox enabled. Set `AI_OFFICE_TEST_BROWSER=1` to include the real mobile regression in the unittest suite. The browser step makes zero model calls.
 
+Use [supervised workspace dispatch](docs/orchestrator.md#supervised-workspace-run) to run a CSS edit, its browser check and the budgeted audit in one invocation.
+
 ### Independent workspace review
 
 For a Python execution example with a required container check, see [Container execution](docs/container-execution.md).

@@ -177,3 +177,8 @@ OpenRouter reported USD 0.0064636 in total for one engineer request and two audi
 Added a workspace-run command that advances an explicitly approved Python job through edit, container check and budgeted audit. Saved stages are reused on restart. When a check fails, Company OS returns the exact version to the specialist with the failed case. Project task lists now show unapproved prerequisites.
 
 Ran the full suite with Docker and Edge enabled. 227 discovered, 223 passed, four skipped (three FFmpeg and one paid model test). The workspace dispatch integration used real Docker and fixture responses for the two models. A separate Edge run verified that the real portal displays and clears a blocking prerequisite after owner approval. Python demo and JavaScript syntax checks passed. No paid requests in this checkpoint.
+
+## Execution Layer — browser verification in the dispatcher
+The dispatcher now runs either portal CSS profile as a separate authorized stage and records the measured result under the submitted version. A passing report includes a literal summary for the auditor. A failed check returns the task with the viewport and failed condition.
+
+The real Edge regression exercised desktop and mobile widths, continuation after edit, owner review for the working CSS and revision for a mobile-only regression. Both models used test responses. The full Docker and Edge suite ran 228 tests. 224 passed and four were skipped (three FFmpeg and one paid provider). JavaScript syntax and workspace-run help passed. No paid requests were made.

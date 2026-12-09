@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from ai_office import container_checks
+from ai_office import browser_checks, container_checks
 from ai_office.budget import BudgetLedger
 from ai_office.core import CompanyOS
 from ai_office.gateway import Gateway, Reply
@@ -25,22 +25,21 @@ QUOTE = "mixed: total=4, completed=1, blocked=2 verified in Docker."
 
 
 class WorkspaceDispatchTests(unittest.TestCase):
-    def make(self, company):
+    def make(self, company, profile=container_checks.PROFILE, path=container_checks.SOURCE, source="pass\n"):
         project = company.create_project("owner", "ORDO")
         task = company.create_task("owner", "Fix project counts", "engineer", project_id=project)
         queue = JobQueue(company)
-        job = queue.enqueue(task, snapshot=json.dumps({container_checks.SOURCE: "pass\n"}),
-                            check=container_checks.PROFILE)
+        job = queue.enqueue(task, snapshot=json.dumps({path: source}), check=profile)
         scope = WorkspaceScope(project, job, "engineer", "writer", "writer")
         return task, scope, preview(queue, scope)["sha256"]
 
-    def provider(self, source=FIX):
+    def provider(self, source=FIX, path=container_checks.SOURCE, before="pass", quote=QUOTE):
         provider = Mock()
-        edit = {"path": container_checks.SOURCE, "before": "pass", "after": source}
+        edit = {"path": path, "before": before, "after": source}
         provider.complete.side_effect = [
             Reply("writer", json.dumps({"summary": "Fix totals", "edits": [edit]}), 20, 40, .001),
             Reply("auditor", json.dumps({"recommendation": "supported", "finding": "Counts match",
-                                         "quote": QUOTE}), 20, 40, .002),
+                                         "quote": quote}), 20, 40, .002),
         ]
         return provider
 
@@ -117,3 +116,28 @@ class WorkspaceDispatchTests(unittest.TestCase):
             self.assertEqual(row()["Блокирующие задачи"], [{"id": before, "goal": "Design"}])
             company.approve("owner", before)
             self.assertNotIn("Блокирующие задачи", row())
+
+    @unittest.skipUnless(os.getenv("AI_OFFICE_TEST_BROWSER") == "1", "requires local Playwright and Chromium")
+    def test_real_browser_resume_and_mobile_revision(self):
+        original = (browser_checks.ASSETS / "style.css").read_text(encoding="utf-8")
+        valid = "#projectFilter:focus-visible { outline: 3px solid var(--mint); outline-offset: 3px; }"
+        invalid = "@media (max-width: 600px) { #projectFilter { display: none; } }"
+        quote = ("At 1440px and 390px the project selector is reachable by Tab and shows "
+                 "a solid 3px mint outline with a 3px offset.")
+        for rule, state, calls in ((valid, "awaiting_owner", 2), (invalid, "revision", 1)):
+            with self.subTest(state=state), closing(CompanyOS()) as company:
+                task, scope, approval = self.make(company, "portal-project-focus", browser_checks.CSS, original)
+                BudgetLedger(company).configure("owner", scope.project, 10000, 2000)
+                provider = self.provider(original + "\n" + rule, browser_checks.CSS, original, quote)
+                result = self.run_job(company, scope, approval, provider, allow_provider_calls=True,
+                                      allow_container=True)
+                self.assertEqual(result["steps"][-1]["reason"], "browser_permission_required")
+                version = company.task(task)["evidence"]
+                self.assertIsNone(browser_checks.recorded(company.db, task, version, "portal-project-focus"))
+                result = self.run_job(company, scope, approval, provider,
+                                      allow_provider_calls=True, allow_browser=True)
+                self.assertEqual(result["steps"][0]["action"], "workspace_check")
+                self.assertEqual(company.task(task)["state"], state, result)
+                self.assertEqual(provider.complete.call_count, calls)
+                if state == "revision":
+                    self.assertIn("390px:", company.task(task)["review"])

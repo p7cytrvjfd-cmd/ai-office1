@@ -9,7 +9,7 @@ from .skills import canonical, digest
 from .model_router import ModelRouter
 from .learning import LearningRuntime
 from .research_scheduler import ResearchScheduler, busy, _has_table
-from . import container_checks
+from . import browser_checks, container_checks
 from .browser_checks import planned, recorded
 
 
@@ -133,14 +133,16 @@ class Orchestrator:
         row = db.execute("""SELECT w.*, p.project_id, c.profile FROM work_jobs w
             JOIN project_tasks p ON p.task_id=w.task_id JOIN workspace_check_plans c ON c.job_id=w.id
             WHERE w.id=?""", (scope.job,)).fetchone()
-        if not row or (row["project_id"], row["actor"], row["profile"]) != (
-                scope.project, scope.actor, container_checks.PROFILE):
-            raise ValueError("Select a project job with the container profile")
+        if not row or (row["project_id"], row["actor"]) != (scope.project, scope.actor):
+            raise ValueError("Select a workspace job in the approved project")
+        profile = row["profile"]
+        if profile not in (*browser_checks.PROFILES, container_checks.PROFILE):
+            raise ValueError("Select a supported workspace check profile")
         if not auditor.strip() or len(auditor) > 200 or auditor in {scope.model, scope.resolved_model}:
             raise ValueError("Specify a distinct auditor model")
         task = self.company.task(row["task_id"])
         result = {"state": "ready", "scope": asdict(scope), "task": task["id"], "job": scope.job,
-                  "approval": approval, "auditor": auditor}
+                  "approval": approval, "auditor": auditor, "profile": profile}
         if row["status"] == "queued":
             if not self.company.dependencies_ready(task["id"]):
                 return {**result, "state": "blocked", "reason": "dependencies_pending"}
@@ -153,6 +155,7 @@ class Orchestrator:
         version = row["submission"]
         authorized = any(e["kind"] == "work.routed" and e["payload"].get("job") == scope.job
                          and e["payload"].get("sha256") == approval
+                         and e["payload"].get("check") == profile
                          and all(e["payload"].get(k) == v for k, v in asdict(scope).items())
                          for e in self.company.events(task["id"]))
         if not authorized:
@@ -160,11 +163,12 @@ class Orchestrator:
         result["submission"] = version
         if task["state"] != "review" or task["evidence"] != version:
             return {**result, "state": "waiting", "task_state": task["state"]}
-        if planned(db, version) != container_checks.PROFILE:
-            raise ValueError("Container check changed")
-        check = recorded(db, task["id"], version, container_checks.PROFILE)
+        if planned(db, version) != profile:
+            raise ValueError("Workspace check changed")
+        check = recorded(db, task["id"], version, profile)
         if not check:
-            return {**result, "action": "workspace_check", "permission": "container"}
+            permission = "container" if profile == container_checks.PROFILE else "browser"
+            return {**result, "action": "workspace_check", "permission": permission}
         if check["outcome"] == "failed":
             return {**result, "action": "workspace_revision", "report_sha256": check["report_sha256"]}
         packet = workspace_review.packet(self.company, task["id"], version)
@@ -176,7 +180,7 @@ class Orchestrator:
         return {**result, "action": "workspace_audit", "permission": "provider", "packet_sha256": fingerprint}
 
     def run_workspace(self, actor, scope, approval, auditor, *, allow_provider_calls=False,
-                      allow_container=False, max_steps=3, gateway_factory=None):
+                      allow_container=False, allow_browser=False, max_steps=3, gateway_factory=None):
         from . import workspace_review
         from .budget import BudgetLedger
         from .gateway import configured_gateway
@@ -187,7 +191,8 @@ class Orchestrator:
             raise PermissionError("Owner required")
         if type(max_steps) is not int or not 1 <= max_steps <= 3:
             raise ValueError("Select 1–3 workspace steps")
-        if any(type(flag) is not bool for flag in (allow_provider_calls, allow_container)):
+        permissions = {"provider": allow_provider_calls, "container": allow_container, "browser": allow_browser}
+        if any(type(flag) is not bool for flag in permissions.values()):
             raise ValueError("Explicit boolean permissions required")
         queue = JobQueue(self.company)
         budget = BudgetLedger(self.company)
@@ -209,8 +214,7 @@ class Orchestrator:
                     steps.append(plan)
                     break
                 permission = plan.get("permission")
-                if (permission == "provider" and not allow_provider_calls
-                        or permission == "container" and not allow_container):
+                if permission and not permissions[permission]:
                     steps.append({**plan, "state": "blocked", "reason": permission + "_permission_required"})
                     break
                 ident = uuid4().hex
@@ -218,23 +222,31 @@ class Orchestrator:
                     VALUES(?,?,?,?,?,'running')""",
                     (ident, scope.project, plan["action"], canonical(plan), digest(plan)))
             action, task = plan["action"], plan["task"]
+            profile = plan["profile"]
             try:
                 if action == "workspace_edit":
                     gateway = openrouter(workspace_schema())
-                    result = run_authorized(queue, gateway, scope, approval, allow_provider_calls=True)
+                    result = run_authorized(queue, gateway, scope, approval, allow_provider_calls=True,
+                                            run_browser_check=False)
                     summary = {"submission": result["submission"]}
                 elif action == "workspace_check":
-                    result = container_checks.run_check(self.company, task, plan["submission"])
+                    if profile == container_checks.PROFILE:
+                        result = container_checks.run_check(self.company, task, plan["submission"])
+                    else:
+                        result = browser_checks.run_check(self.company, task, plan["submission"], profile)
                     summary = {"outcome": result["outcome"], "report_sha256": result["report_sha256"]}
                 elif action == "workspace_revision":
                     with self.company._transaction():
-                        check = recorded(self.db, task, plan["submission"], container_checks.PROFILE)
+                        check = recorded(self.db, task, plan["submission"], profile)
                         if (not check or check["outcome"] != "failed"
                                 or check["report_sha256"] != plan["report_sha256"]):
-                            raise ValueError("Container verdict changed")
-                        checks = json.loads(check["report"])["checks"]
-                        failures = "; ".join(f"{case['name']}: {case['error']}" for case in checks if not case["passed"])
-                        self.company._review("auditor", task, False, "Container check failed: " + failures,
+                            raise ValueError("Workspace check verdict changed")
+                        report = json.loads(check["report"])
+                        if profile == container_checks.PROFILE:
+                            failures = [f"{case['name']}: {case['error']}" for case in report["checks"] if not case["passed"]]
+                        else:
+                            failures = report["failures"]
+                        self.company._review("auditor", task, False, f"{profile} failed\n" + "\n".join(failures),
                                              plan["submission"])
                     summary = {"outcome": "revision"}
                 else:
@@ -370,6 +382,7 @@ def main():
     p.add_argument("--max-steps",type=int,default=3)
     p.add_argument("--allow-provider-calls",action="store_true")
     p.add_argument("--allow-container",action="store_true")
+    p.add_argument("--allow-browser",action="store_true")
     args=parser.parse_args()
     with closing(CompanyOS(args.db)) as company:
         controller=Orchestrator(company)
@@ -381,7 +394,7 @@ def main():
             scope=WorkspaceScope(args.project,args.job,args.actor,args.model,args.resolved_model or args.model)
             result=controller.run_workspace("owner",scope,args.approve_sha256,args.auditor_model,
                                             max_steps=args.max_steps,allow_provider_calls=args.allow_provider_calls,
-                                            allow_container=args.allow_container)
+                                            allow_container=args.allow_container,allow_browser=args.allow_browser)
         elif args.command=="recover":
             controller.recover("owner",args.step,process_stopped=args.process_stopped)
             result={"abandoned":args.step}

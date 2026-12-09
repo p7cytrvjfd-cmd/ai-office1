@@ -17,12 +17,12 @@ Seven integration tests use fixture provider and render bytes, not real inferenc
 
 ## Supervised workspace run
 
-Use the workspace preview to approve one queued job with the `python-project-summary` profile. Supply its exact project, job, model and approval digest. Choose a distinct auditor model. Both calls reserve against the project budget. The container and provider permissions are explicit for each invocation.
+Use the workspace preview to approve one queued job with `python-project-summary`, `portal-project-focus` or `portal-responsive`. Supply its exact project, job, model and approval digest. Choose a distinct auditor model. Both calls reserve against the project budget. Each invocation grants provider access and permission for the selected checker separately.
 
 ```sh
 python -m ai_office.orchestrator --db office.db workspace-run --project PROJECT_ID --job JOB_ID --model EDIT_MODEL --auditor-model AUDIT_MODEL --approve-sha256 PLAN_SHA256 --allow-provider-calls --allow-container
 ```
 
-Repeat the same command to continue after a saved stage. The dispatcher reads the existing job, submission, container report and audit packet before scheduling the next action. It runs up to three stages by default. A failed container check returns the task to revision with the failed case and reason without calling the model auditor. A positive audit sends the exact version to the owner. Acceptance remains explicit. Automatic re-enqueue and paid replay after an interrupted or invalid audit are disabled. After a process interruption, verify that the process stopped and use dispatcher recovery. An ambiguous provider charge still requires budget reconciliation. If funds run out before the audit reservation, a later run can continue from the existing container report once the owner updates the budget.
+For a portal CSS job, use `--allow-browser` to run the browser stage. The profile compares the frozen baseline and submitted stylesheet at desktop and mobile widths in Chromium. The check uses the static portal shell with JavaScript disabled.
 
-This command is scoped to the existing Python profile. The browser verification of the portal and its dependency list is a separate regression.
+Repeat the same command to continue after a saved stage. The dispatcher reads the existing job, submission, verification report and audit packet before scheduling the next action. It runs up to three stages by default. A failed check sends the task to revision with the failing case or browser measurement. A positive audit sends the exact version to the owner. Acceptance remains explicit. Automatic re-enqueue and paid replay after an interrupted or invalid audit are disabled. After a process interruption, verify that the process stopped and use dispatcher recovery. An ambiguous provider charge still requires budget reconciliation. If funds run out before the audit reservation, a later run can continue from the existing report once the owner updates the budget.
