@@ -1,0 +1,156 @@
+{
+  "protocol": "ordo.motion.pilot.v1",
+  "model": "alibaba/happywan",
+  "resolution": "480p",
+  "aspect_ratio": "16:9",
+  "fps": 24,
+  "generate_audio": false,
+  "films": [
+    {
+      "id": "order-emerges",
+      "title": "ORDER EMERGES",
+      "identity": "One original satin-metal rectilinear seed, identifiable left-front corner and continuous rail; graphite matte space, cool neutral soft light, fixed material proportions. No generated text or logos.",
+      "purpose": "Make viewers perceive intelligence becoming organization. Never a collection of effects.",
+      "shots": [
+        {
+          "id": "order-emerges-1",
+          "start_s": 0,
+          "duration": 6,
+          "first_frame": "order-emerges/K0.png",
+          "last_frame": "order-emerges/K1.png",
+          "start_pose": "Closed rectangular seed with fine registered seam, left-front corner in view",
+          "end_pose": "Seam opens into three connected nested planar rails, original corner retained",
+          "motion": "Slow dolly; reveal seam then unfold rails, settle.",
+          "depends_on": null,
+          "method": "image_to_video_both_frames",
+          "text_layer": "deterministic_compositor"
+        },
+        {
+          "id": "order-emerges-2",
+          "start_s": 6,
+          "duration": 6,
+          "first_frame": "order-emerges/K1.png",
+          "last_frame": "order-emerges/K2.png",
+          "start_pose": "Seam opens into three connected nested planar rails, original corner retained",
+          "end_pose": "Rails unfold into four ordered spatial groups, corner becomes common anchor",
+          "motion": "Continuous shallow orbit; unfold linked groups with restrained parallax.",
+          "depends_on": "order-emerges-1",
+          "method": "image_to_video_both_frames",
+          "text_layer": "deterministic_compositor"
+        },
+        {
+          "id": "order-emerges-3",
+          "start_s": 12,
+          "duration": 6,
+          "first_frame": "order-emerges/K2.png",
+          "last_frame": "order-emerges/K3.png",
+          "start_pose": "Rails unfold into four ordered spatial groups, corner becomes common anchor",
+          "end_pose": "One inset travels along a visible rail and docks, causing aligned group to settle",
+          "motion": "Track one inset along existing rail; visible docking causes ordered alignment.",
+          "depends_on": "order-emerges-2",
+          "method": "image_to_video_both_frames",
+          "text_layer": "deterministic_compositor"
+        },
+        {
+          "id": "order-emerges-4",
+          "start_s": 18,
+          "duration": 6,
+          "first_frame": "order-emerges/K3.png",
+          "last_frame": "order-emerges/K4.png",
+          "start_pose": "One inset travels along a visible rail and docks, causing aligned group to settle",
+          "end_pose": "Camera approaches a plane whose boundaries align with a minimal work surface",
+          "motion": "Push toward persistent plane; its edges become panel anchors, no sudden mockup cut.",
+          "depends_on": "order-emerges-3",
+          "method": "image_to_video_both_frames",
+          "text_layer": "deterministic_compositor"
+        },
+        {
+          "id": "order-emerges-5",
+          "start_s": 24,
+          "duration": 6,
+          "first_frame": "order-emerges/K4.png",
+          "last_frame": "order-emerges/K5.png",
+          "start_pose": "Camera approaches a plane whose boundaries align with a minimal work surface",
+          "end_pose": "Secondary layers fold into original signature geometry, negative space for locally composed ORDO wordmark",
+          "motion": "Hold camera axis as layers simplify; quiet final composition, no text.",
+          "depends_on": "order-emerges-4",
+          "method": "image_to_video_both_frames",
+          "text_layer": "deterministic_compositor"
+        }
+      ]
+    },
+    {
+      "id": "directive-to-delivery",
+      "title": "DIRECTIVE TO DELIVERY",
+      "identity": "One thin architectural input panel on pale neutral stage; persistent lower-left edge, dark satin inset, shared grid, soft directional shadows. No generated letters. Real or explicitly conceptual UI composed separately.",
+      "purpose": "Show directive, accountable workstreams, handoff, revision, approval and delivery without pretending conceptual scenes are real execution.",
+      "shots": [
+        {
+          "id": "directive-to-delivery-1",
+          "start_s": 0,
+          "duration": 6,
+          "first_frame": "directive-to-delivery/K0.png",
+          "last_frame": "directive-to-delivery/K1.png",
+          "start_pose": "Single quiet thin panel with dark inset and persistent lower-left edge",
+          "end_pose": "Panel expands into project container, three attached work regions emerge",
+          "motion": "Expand container from existing edge, three attached regions emerge in causal order.",
+          "depends_on": null,
+          "method": "image_to_video_both_frames",
+          "text_layer": "deterministic_compositor"
+        },
+        {
+          "id": "directive-to-delivery-2",
+          "start_s": 6,
+          "duration": 6,
+          "first_frame": "directive-to-delivery/K1.png",
+          "last_frame": "directive-to-delivery/K2.png",
+          "start_pose": "Panel expands into project container, three attached work regions emerge",
+          "end_pose": "Three anchored regions align; one small inset moves toward central artifact region",
+          "motion": "Track the inset along continuous edge to central region; preserve camera landmark.",
+          "depends_on": "directive-to-delivery-1",
+          "method": "image_to_video_both_frames",
+          "text_layer": "deterministic_compositor"
+        },
+        {
+          "id": "directive-to-delivery-3",
+          "start_s": 12,
+          "duration": 6,
+          "first_frame": "directive-to-delivery/K2.png",
+          "last_frame": "directive-to-delivery/K3.png",
+          "start_pose": "Three anchored regions align; one small inset moves toward central artifact region",
+          "end_pose": "Central panel contains a tangible abstract artifact, review region attached to edge",
+          "motion": "Inset settles; artifact appears by controlled unfolding, review becomes active only after arrival.",
+          "depends_on": "directive-to-delivery-2",
+          "method": "image_to_video_both_frames",
+          "text_layer": "deterministic_compositor"
+        },
+        {
+          "id": "directive-to-delivery-4",
+          "start_s": 18,
+          "duration": 6,
+          "first_frame": "directive-to-delivery/K3.png",
+          "last_frame": "directive-to-delivery/K4.png",
+          "start_pose": "Central panel contains a tangible abstract artifact, review region attached to edge",
+          "end_pose": "One affected region returns through visible revision path while others remain still",
+          "motion": "Show explicit revision path; only affected region moves; untouched objects remain still.",
+          "depends_on": "directive-to-delivery-3",
+          "method": "image_to_video_both_frames",
+          "text_layer": "deterministic_compositor"
+        },
+        {
+          "id": "directive-to-delivery-5",
+          "start_s": 24,
+          "duration": 6,
+          "first_frame": "directive-to-delivery/K4.png",
+          "last_frame": "directive-to-delivery/K5.png",
+          "start_pose": "One affected region returns through visible revision path while others remain still",
+          "end_pose": "Reviewed central artifact expands in place, surrounding regions settle with negative space",
+          "motion": "Expand approved artifact in place; settle into final composition. Add exact UI text locally.",
+          "depends_on": "directive-to-delivery-4",
+          "method": "image_to_video_both_frames",
+          "text_layer": "deterministic_compositor"
+        }
+      ]
+    }
+  ]
+}
