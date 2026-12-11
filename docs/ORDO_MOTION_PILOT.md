@@ -1,6 +1,8 @@
 # ORDO — Motion Pilot 01
 Working creative hypotheses, not a final owner-approved design system. Read creative/motion_pilot.json for two executable 30-second storyboards (10 six-second shots, 12 unique planned keyframes). The files are plans, not renders. Branch starts at c6a16db1579d3a2d4f69219a357a576b7e81773a; preserve newer Codex work. Existing media dispatch can audit and revise concepts; do not rebuild it.
 
+Read [ORDO_REFERENCE_ANALYSIS.md](ORDO_REFERENCE_ANALYSIS.md) before creating keyframes, prompts or audits. It preserves the detailed timecoded design observations, their interpretation, and the creative review contract.
+
 ## Reference observations
 Two owner-selected recordings: ElevenLabs product film and dark technology film. Approximate times refer to screen recordings, not original published films. Ref 1, 35–49s: small object becomes input control, documents enter and expand a container, resulting surface becomes fuller UI; 40–42s documents and input share a changing container. Ref 2, 4.5–8s: point -> outline -> internal structure -> surrounding geometry. Ref 2, 17–38s: information changes while underlying connected spatial layer persists. These are sampled-frame observations, not measured motion curves/audio analysis. Originals remain private (ScreenRecording_12-10-2026 23-25-31_1.mp4 and ScreenRecording_12-10-2026 23-29-00_1.mp4); use locally if present; do not commit or disclose without permission. Extract original principles, never copy distinctive shots, visuals, voices or soundtracks.
 

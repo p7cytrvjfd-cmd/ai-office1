@@ -18,5 +18,8 @@ Read [docs/CODEX_HANDOFF.md](docs/CODEX_HANDOFF.md) first for the latest owner d
 ## ORDO product direction
 For all UI, graph, motion and media work, also read docs/ORDO_CREATIVE_CONTEXT.md. Preserve approved design and melody. The original Creative Handoff archive is held separately by the owner; do not fabricate missing source assets. Use the supervised batch compiler as the preproduction starting point, then add bounded execution adapters and budgets before any automatic rendering or paid calls.
 
+## ORDO motion pilot — creative handoff
+For the two-film pilot, read docs/ORDO_REFERENCE_ANALYSIS.md, docs/ORDO_MOTION_PILOT.md and creative/motion_pilot.json together. Apply the reference-derived motion grammar, not just generic style keywords. Require shot-level identity, spatial continuity, causal transformations and evidence-linked creative review. The detailed analysis is a working direction, not a measured or final approved standard. Preserve the approved keyframe chain, owner budget and human gates. Do not upload private reference recordings or treat request previews as rendered films.
+
 ## Cognitive development
 Read docs/cognitive-core.md before changing memory, skills or evolution. An observed approval or rejection is not proof of a general causal lesson. Do not promote generated hypotheses automatically. Preserve provenance, scope, frozen evaluations and independent gates; demonstrate improvement on held-out tasks before claiming self-development.
