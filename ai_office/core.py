@@ -27,6 +27,7 @@ from .semantic_video import initialize as initialize_semantic_video
 from .audio_intelligence import initialize as initialize_audio
 from .creative_intelligence import initialize as initialize_creative
 from .performance import initialize as initialize_performance
+from .creative_learning import initialize as initialize_creative_learning
 
 
 @dataclass(frozen=True)
@@ -107,6 +108,7 @@ class CompanyOS:
         initialize_audio(self.db)
         initialize_creative(self.db)
         initialize_performance(self.db)
+        initialize_creative_learning(self.db)
 
     @contextmanager
     def _transaction(self):

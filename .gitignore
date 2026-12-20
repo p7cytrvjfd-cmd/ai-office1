@@ -7,3 +7,11 @@ __pycache__/
 *.db
 *.sqlite
 *.sqlite3
+# Owner-local commercial cases, briefs and rendered references
+/private/
+/private_input/
+/private_cases/
+*.db-wal
+*.db-shm
+*.sqlite-wal
+*.sqlite-shm

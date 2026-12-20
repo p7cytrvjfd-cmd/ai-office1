@@ -195,3 +195,7 @@ python -m ai_office.workspace_review --db office.db --task TASK_ID --submission 
 ```
 
 The second command sends that packet to the selected provider and delegates a version-specific verdict to the auditor. A grounded positive finding with a passing report sends the task to the owner. A valid rejection or a recorded failed check returns it for revision. A missing report or insufficient evidence blocks positive acceptance. If a check arrives or the version changes during inference, the finding stays in the journal as stale. The task graph links the check events to the audit request. Each evidence packet can be claimed once. A failed or interrupted request needs operator inspection. Oversize packets fail the gateway input limit before inference.
+
+### Supervised Creative Learning Core
+
+See [Creative Learning Core](docs/creative-learning-core.md) for owner-local historical case import, four-family production brief compilation, explicit disclosure approval, existing batch preproduction and evidence-bound native render review. Commercial sources and owner feedback must remain outside this public repository.
