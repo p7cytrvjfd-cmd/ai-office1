@@ -9,6 +9,7 @@ from uuid import uuid4
 
 from .core import CompanyOS
 from .native_render import render, validate
+from .creative_learning import assess_rubric, is_compiled_task
 
 MAX_VIDEO = 64 * 1024 * 1024
 MAX_STORAGE = 256 * 1024 * 1024
@@ -203,7 +204,7 @@ class RenderQueue:
             raise ValueError("Missing or damaged video")
         return video
 
-    def review(self, actor, job, digest, accepted, reason):
+    def review(self, actor, job, digest, accepted, reason, *, creative_rubric=None):
         if actor != "auditor":
             raise PermissionError("Independent auditor required")
         if type(accepted) is not bool or not isinstance(reason, str) or not 1 <= len(reason.strip()) <= 2000:
@@ -214,6 +215,13 @@ class RenderQueue:
                 raise ValueError("Verdict must match current video")
             self._video(row)
             verdict = {"sha256": digest, "accepted": accepted, "reason": reason}
+            assessment = assess_rubric(creative_rubric) if creative_rubric is not None else None
+            if accepted and is_compiled_task(self.db,row["task_id"]) and assessment is None:
+                raise ValueError("Compiled creative render requires structured visual review")
+            if assessment is not None:
+                if accepted and assessment["gate"]!="pass":
+                    raise ValueError("Creative visual gate did not pass")
+                verdict["creative_assessment"] = assessment
             self.db.execute("UPDATE native_render_jobs SET state=?,verdict=? WHERE id=?",
                             ("awaiting_owner" if accepted else "rejected", json.dumps(verdict), job))
             self.company._event(row["task_id"], actor, "render.reviewed", {"job": job, **verdict})
@@ -295,6 +303,7 @@ def main():
         if name == "review":
             p.add_argument("--verdict", choices=("accept","reject"), required=True)
             p.add_argument("--reason", required=True)
+            p.add_argument("--creative-review-file")
     args = parser.parse_args()
     with closing(CompanyOS(args.db)) as company:
         queue = RenderQueue(company)
@@ -316,7 +325,9 @@ def main():
                 queue.export("owner", job, args.output)
             elif args.command == "review":
                 # The trusted local operator records a separately obtained auditor verdict.
-                queue.review("auditor", job, args.sha256, args.verdict == "accept", args.reason)
+                queue.review("auditor", job, args.sha256, args.verdict == "accept", args.reason,
+                             creative_rubric=(json.loads(Path(args.creative_review_file).read_text(encoding="utf-8"))
+                                              if args.creative_review_file else None))
             elif args.command == "approve":
                 queue.approve("owner", job, args.sha256)
         print(json.dumps(queue.status("owner", job), indent=2))
