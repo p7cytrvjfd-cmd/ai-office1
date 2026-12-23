@@ -20,3 +20,6 @@ For all UI, graph, motion and media work, also read docs/ORDO_CREATIVE_CONTEXT.m
 
 ## Cognitive development
 Read docs/cognitive-core.md before changing memory, skills or evolution. An observed approval or rejection is not proof of a general causal lesson. Do not promote generated hypotheses automatically. Preserve provenance, scope, frozen evaluations and independent gates; demonstrate improvement on held-out tasks before claiming self-development.
+
+## Office intelligence practice
+For two-office evaluation, start with [docs/office-arena.md](docs/office-arena.md) and [docs/office-coaching.md](docs/office-coaching.md). Keep private evaluation material outside Git. Practice scores do not promote skills or establish general intelligence.

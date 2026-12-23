@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>ORDO · Рецензирование</title>
+<style>
+*{box-sizing:border-box}body{background:#0b0c0e;color:#eceef1;margin:0 auto;max-width:1450px;padding:24px 4vw 42px;font:16px/1.55 system-ui,sans-serif}
+header,footer,nav,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,footer{justify-content:space-between;border-block:1px solid #34363a;padding:18px 0}
+header{border-top:0;padding-top:0}strong{letter-spacing:.28em}small,summary,output{font:13px/1.5 monospace;color:#c4cad2}h1{font-size:clamp(25px,4vw,42px);font-weight:480;letter-spacing:-.04em;margin:26px 0 8px}
+#brief{max-width:90ch;white-space:pre-wrap;margin:0 0 18px;color:#d1d5dc}main{display:grid;grid-template-columns:1.05fr 1fr;gap:4vw;align-items:start;margin:22px 0}
+article{background:#15171a;border:1px solid #32363b;padding:22px;position:sticky;top:12px;max-height:82vh;overflow:auto}
+#draft{white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;font-size:17px}p{margin:10px 0}
+button,input,textarea,select{font:inherit;border:1px solid #474c54;color:inherit;background:#141619;border-radius:5px;padding:9px 12px;max-width:100%}
+button,summary,select{cursor:pointer}button[aria-pressed=true],#save{background:#e9edf0;color:#101215}button:hover{border-color:white}
+:focus-visible{outline:3px solid #c7d8ec;outline-offset:3px}
+textarea{display:block;width:100%;resize:vertical;margin:10px 0 0}section{border-bottom:1px solid #34363a;padding:14px 0}section:first-child{padding-top:0}
+.row{justify-content:space-between}.row label{flex:1;min-width:180px}nav{margin:18px 0 0}nav button{min-width:56px}
+#info{color:#f0cd96}footer{border-bottom:0}summary{margin-top:10px}
+@media(max-width:780px){main{display:block}article{position:static;max-height:50vh;padding:14px;margin-bottom:22px}body{font-size:15px}nav{gap:8px}}
+</style>
+<header><strong>ORDO</strong><small>01 / СЛЕПАЯ РЕЦЕНЗИЯ</small><output id="progress"></output></header>
+<h1>Проверка решения</h1><p id="brief"></p>
+<details open><summary>Как оценивать</summary><p id="scale"></p></details>
+<nav aria-label="Варианты"></nav>
+<main><article><small id="active"></small><p id="draft"></p></article><div id="marks"></div></main>
+<footer><label>Рецензент <input id="name" maxlength="30" placeholder="Ваш псевдоним"></label>
+<button id="save">Сохранить оценки</button></footer>
+<small>Все данные остаются на устройстве. До сохранения не закрывайте страницу. Для каждой оценки скопируйте короткий фрагмент из работы. Если элемент пропущен, процитируйте ближайшее место и объясните пробел.</small>
+<p id="info" role="status"></p>
+<div hidden id="data">PAYLOAD_HERE</div>
+<script>
+const by=id=>document.getElementById(id);
+const {blind,form}=JSON.parse(by('data').textContent);
+const ids=Object.keys(blind.samples);
+const el=(tag,text)=>{const x=document.createElement(tag);x.textContent=text;return x};
+by('brief').textContent=blind.question;by('scale').textContent=blind.scale;
+const labels=['A','B','C','D'];
+const complete=id=>{
+ const grade=form.grades[id];
+ return grade.critical!==null && grade.reason.trim() && Object.values(grade.marks).every(m=>
+   m.points!==null && m.quote.trim() && blind.samples[id].includes(m.quote.trim()))
+};
+function progress(){
+ by('progress').textContent=ids.filter(complete).length+' / '+ids.length+' оценено';
+}
+function field(parent,title,choices,value,onchange){
+ const wrap=el('div','');wrap.className='row';
+ const select=el('select','');select.id='field'+parent.parentElement.children.length;
+ const label=el('label',title);label.htmlFor=select.id;
+ for(const [key,name] of choices) select.add(new Option(name,key));
+ select.value=value;select.onchange=()=>{onchange(select.value);progress()};
+ wrap.append(label,select);parent.append(wrap);
+}
+function note(parent,label,value,set,limit){
+ const area=el('textarea','');area.rows=2;area.placeholder=label.split(' · ')[0];area.value=value;area.setAttribute('aria-label',label);
+ area.oninput=()=>{set(area.value.trim());area.setCustomValidity(new TextEncoder().encode(area.value.trim()).length>limit?'Сократите текст':'');progress()};
+ parent.append(area)
+}
+function show(i){
+ [...document.querySelectorAll('nav button')].forEach((b,k)=>b.setAttribute('aria-pressed',String(i===k)));
+ const id=ids[i], grade=form.grades[id], box=by('marks');box.replaceChildren();
+ by('active').textContent='РАБОТА '+labels[i];by('draft').textContent=blind.samples[id];by('draft').parentElement.scrollTop=0;
+ for(const [key,title] of Object.entries(blind.axes)){
+  const section=el('section','');box.append(section);
+  const m=grade.marks[key];
+  field(section,title,[['','Балл'],['0','0'],['1','1'],['2','2']],m.points??'',v=>m.points=v===''?null:Number(v));
+  note(section,'Цитата из работы · '+title,m.quote,v=>m.quote=v,1500);
+ }
+ const section=el('section','');box.append(section);
+ field(section,'Критический дефект',[['','Выбрать'],['0','Нет'],['1','Есть']],grade.critical===null?'':Number(grade.critical),v=>grade.critical=v===''?null:v==='1');
+ note(section,'Главное основание оценки и способ исправления',grade.reason,v=>grade.reason=v,2000);
+ progress()
+}
+ids.forEach((id,i)=>{const b=el('button',labels[i]);b.onclick=()=>show(i);document.querySelector('nav').append(b)});
+show(0);
+by('save').onclick=()=>{
+ form.reviewer=by('name').value.trim();
+ if(!form.reviewer){by('name').focus();by('info').textContent='Укажите псевдоним рецензента.';return}
+ const bytes=t=>new TextEncoder().encode(t).length;
+ const i=ids.findIndex(id=>!complete(id)||bytes(form.grades[id].reason)>2000||Object.values(form.grades[id].marks).some(m=>bytes(m.quote)>1500));
+ if(i>=0){show(i);by('info').textContent='Проверьте работу '+labels[i]+'. Нужны пять оценок, точные короткие цитаты, решение о дефекте и обоснование.';return}
+ const a=el('a','');a.href=URL.createObjectURL(new Blob([JSON.stringify(form,null,2)],{type:'application/json'}));
+ a.download='review.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+ by('info').textContent='Передайте сохранённую оценку организатору отдельно от второго рецензента.'
+};
+</script>
+</html>
